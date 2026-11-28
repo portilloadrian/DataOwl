@@ -569,6 +569,29 @@ body {
 .post {
     width: 220px;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Keep usernames aligned across all story cards */
+.post .username {
+    width: 100%;
+    min-height: 31px;
+    margin-bottom: 10px;
+}
+
+/* Keep all chart previews the same size */
+.post .graph {
+    width: 100%;
+    height: 140px;
+    flex-shrink: 0;
+}
+
+/* Keep story titles aligned */
+.post .post-title {
+    width: 100%;
+    min-height: 24px;
 }
 
 /* Username text */
@@ -610,7 +633,7 @@ a.username:hover {
 
 /* Icon squares */
 .stat-icon,
-#featured-like-button {
+.like-button {
     width: 30px;
     height: 30px;
     display: inline-flex;
@@ -627,20 +650,20 @@ a.username:hover {
     color: #D97706;
 }
 
-/* Likes button appearance */
-#featured-like-button {
+/* Shared appearance for all likes buttons */
+.like-button {
     background-color: #FCE0E0;
     color: #E05252;
     cursor: pointer;
 }
 
 /* Change the likes button color on hover */
-#featured-like-button:hover {
+.like-button:hover:not(:disabled) {
     background-color: #F8CCCC;
 }
 
 /* Show that the likes button is disabled */
-#featured-like-button:disabled {
+.like-button:disabled {
     cursor: default;
     opacity: 0.7;
 }
