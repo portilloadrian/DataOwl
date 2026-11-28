@@ -327,32 +327,37 @@
                     </div>
                 </div>
 
-                <!-- Post 2: Monthly Expenses. -->
-                <div class="post">
+                <!-- Post 2: Monthly Spending. -->
+<div class="post">
 
-                    <div class="username">
-                        @user2_stats
-                    </div>
+    <div class="username">
+        @user2_data
+    </div>
 
-                    <!-- Sample bar chart made with HTML elements. -->
-                    <div class="graph">
-                        <div class="chart-preview">
-                            <div class="chart-bar" style="height: 75px;"></div>
-                            <div class="chart-bar" style="height: 45px;"></div>
-                            <div class="chart-bar" style="height: 90px;"></div>
-                            <div class="chart-bar" style="height: 60px;"></div>
-                            <div class="chart-bar" style="height: 35px;"></div>
-                        </div>
-                    </div>
+    <!-- Chart will be loaded dynamically from the published story. -->
+    <div class="graph">
+        <div id="monthly-spending-chart" class="chart-mount"></div>
+    </div>
 
-                    <div class="post-title">
-                        Monthly Expenses
-                    </div>
+    <div class="post-title">
+        Monthly Spending
+    </div>
 
-                    <span style="font-size: 24px;">👁</span> 982 views
-                    &nbsp;&nbsp;
-                    <span style="font-size: 24px;">♥</span> 27 likes
-                </div>
+    <!-- Displays the real view count and like button. -->
+    <div class="post-info">
+        <span class="post-stat">
+            <span class="stat-icon view-icon">&#128065;</span>
+            <span id="monthly-spending-view-count">0</span> views
+        </span>
+
+        <span class="post-stat">
+            <button id="monthly-spending-like-button" type="button">
+                <span id="monthly-spending-like-icon">&#9825;</span>
+            </button>
+            <span id="monthly-spending-like-count">0</span> likes
+        </span>
+    </div>
+</div>
 
                 <!-- Post 3: Favorite Foods. -->
                 <div class="post">
