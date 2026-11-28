@@ -402,25 +402,24 @@ export function StaticPrototypePage({ page, user, profileId, onNavigate }) {
       featuredPost = firstPost;
       firstPost.style.cursor = "pointer";
 
-      // Opens the individual story page when the featured card is clicked.
-      // Also records a view in Supabase.
-      openFeaturedStory = async (event) => {
-        // Prevents the story from opening when the user clicks a button or link.
-        if (event.target.closest("button, a, .username")) return;
+     // Opens the individual story page when the featured card is clicked.
+// Also records a view in Supabase.
+openFeaturedStory = async (event) => {
+  // Prevents the story from opening when the user clicks a button or link.
+  if (event.target.closest("button, a, .username")) return;
 
-        const { error } = await supabase.rpc(
-          "increment_story_view",
-          { story_uuid: story.id }
-        );
+  const { error } = await supabase.rpc(
+    "increment_story_view",
+    { story_uuid: story.id }
+  );
 
-        if (error) {
-          console.error("View count update failed:", error.message);
-          return;
-        }
+  if (error) {
+    console.error("View count update failed:", error.message);
+    return;
+  }
 
-        onNavigate(`/stories/${story.id}`);
-      };
-
+  onNavigate(`/stories/${story.id}`);
+};
       firstPost.addEventListener("click", openFeaturedStory);
 
       // Finds the title, author, and chart elements inside the featured card.
@@ -768,9 +767,288 @@ export function StaticPrototypePage({ page, user, profileId, onNavigate }) {
 
       chartRoot?.unmount();
     };
+
+  }, [page, user, onNavigate]);
+
+  // HOMEPAGE: Loads the Favorite Foods story for the third featured card.
+  useEffect(() => {
+    if (page !== "home") return;
+
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let likeButton = null;
+    let handleLike = null;
+    let cancelled = false;
+
+    // Retrieves the published Favorite Foods story.
+    async function loadFavoriteFoodsStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "b984f258-f832-469b-99e9-64d949e57136")
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (storyError || !stories || stories.length === 0) {
+        console.error("Could not load Favorite Foods story:", storyError);
+        return;
+      }
+
+      const story = stories[0];
+
+      // Retrieves the total number of likes.
+      const { count: likeCount, error: likeCountError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
+
+      if (cancelled) return;
+
+      if (likeCountError) {
+        console.error("Could not load Favorite Foods likes:", likeCountError);
+      }
+
+      // Retrieves the chart block for the story.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("*")
+        .eq("story_id", story.id)
+        .eq("block_type", "chart")
+        .order("position", { ascending: true });
+
+      if (cancelled) return;
+
+      if (blocksError || !blocks || blocks.length === 0) {
+        console.error("No chart block found for Favorite Foods:", blocksError);
+        return;
+      }
+
+      const chartBlock = blocks[0];
+
+      // Retrieves the dataset connected to the story.
+      const { data: datasets, error: datasetError } = await supabase
+        .from("story_datasets")
+        .select("processed_data")
+        .eq("story_id", story.id)
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (datasetError || !datasets || datasets.length === 0) {
+        console.error("Could not load Favorite Foods dataset:", datasetError);
+        return;
+      }
+
+      const rows = datasets[0].processed_data?.rows;
+
+      if (!rows || rows.length === 0) {
+        console.error("No dataset rows found for Favorite Foods.");
+        return;
+      }
+
+      // Finds the third featured story card.
+      featuredPost = containerRef.current?.querySelector(
+        "#favorite-foods-chart"
+      )?.closest(".post");
+
+      if (!featuredPost) {
+        console.error("Favorite Foods featured card was not found.");
+        return;
+      }
+
+      // Updates the story title and author username.
+      const titleElement = featuredPost.querySelector(".post-title");
+      const usernameElement = featuredPost.querySelector(".username");
+
+      if (titleElement) {
+        titleElement.textContent = story.title;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", story.author_id)
+        .single();
+
+      if (cancelled) return;
+
+      if (profileError) {
+        console.error("Could not load Favorite Foods author:", profileError);
+      }
+
+if (usernameElement && profile?.username) {
+  const authorLink = document.createElement("a");
+  authorLink.className = usernameElement.className;
+  authorLink.href = `/profile/${story.author_id}`;
+  authorLink.textContent = profile.username;
+
+  usernameElement.replaceWith(authorLink);
+}
+
+      // Displays the current view and like counts.
+      const viewCountElement = featuredPost.querySelector(
+        "#favorite-foods-view-count"
+      );
+      const likeCountElement = featuredPost.querySelector(
+        "#favorite-foods-like-count"
+      );
+
+      if (viewCountElement) {
+        viewCountElement.textContent = story.view_count ?? 0;
+      }
+
+      if (likeCountElement) {
+        likeCountElement.textContent = likeCount ?? 0;
+      }
+
+      // Checks whether the current user has liked this story.
+      likeButton = featuredPost.querySelector(
+        "#favorite-foods-like-button"
+      );
+
+      const likeIcon = featuredPost.querySelector(
+        "#favorite-foods-like-icon"
+      );
+
+      if (user && likeButton) {
+        const { data: existingLike, error: existingLikeError } =
+          await supabase
+            .from("story_likes")
+            .select("id")
+            .eq("story_id", story.id)
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+        if (cancelled) return;
+
+        if (existingLikeError) {
+          console.error("Could not check Favorite Foods like:", existingLikeError);
+        }
+
+        if (likeIcon) {
+          likeIcon.textContent = existingLike ? "♥" : "♡";
+        }
+      }
+
+      // Handles liking and unliking the story.
+      if (likeButton && user) {
+        handleLike = async (event) => {
+          event.stopPropagation();
+
+const { data: existingLike, error: existingLikeError } =
+  await supabase
+    .from("story_likes")
+    .select("story_id")
+    .eq("story_id", story.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+          if (existingLikeError) {
+            console.error("Could not check Favorite Foods like:", existingLikeError);
+            return;
+          }
+
+          if (existingLike) {
+const { error } = await supabase
+  .from("story_likes")
+  .delete()
+  .eq("story_id", story.id)
+  .eq("user_id", user.id);
+
+            if (error) {
+              console.error("Could not unlike Favorite Foods:", error);
+              return;
+            }
+
+            if (likeIcon) likeIcon.textContent = "♡";
+            if (likeCountElement) {
+              likeCountElement.textContent = Math.max(
+                0,
+                Number(likeCountElement.textContent) - 1
+              );
+            }
+          } else {
+            const { error } = await supabase
+              .from("story_likes")
+              .insert({
+                story_id: story.id,
+                user_id: user.id,
+              });
+
+            if (error) {
+              console.error("Could not like Favorite Foods:", error);
+              return;
+            }
+
+            if (likeIcon) likeIcon.textContent = "♥";
+            if (likeCountElement) {
+              likeCountElement.textContent =
+                Number(likeCountElement.textContent) + 1;
+            }
+          }
+        };
+
+        likeButton.addEventListener("click", handleLike);
+      }
+
+// Opens the story when the featured card is clicked.
+openFeaturedStory = async (event) => {
+  if (event.target.closest("button, a, .username")) return;
+
+  const { error } = await supabase.rpc(
+    "increment_story_view",
+    { story_uuid: story.id }
+  );
+
+  if (error) {
+    console.error("Favorite Foods view count update failed:", error.message);
+    return;
+  }
+
+  onNavigate(`/stories/${story.id}`);
+};
+
+      featuredPost.addEventListener("click", openFeaturedStory);
+
+      // Renders the Favorite Foods chart.
+      const chartContainer = featuredPost.querySelector(
+        "#favorite-foods-chart"
+      );
+
+      if (chartContainer) {
+        chartRoot = createRoot(chartContainer);
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+          />
+        );
+      }
+    }
+
+    loadFavoriteFoodsStory();
+
+    // Removes event listeners and chart when the effect is cleaned up.
+    return () => {
+      cancelled = true;
+
+      if (likeButton && handleLike) {
+        likeButton.removeEventListener("click", handleLike);
+      }
+
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
+
+      chartRoot?.unmount();
+    };
   }, [page, user, onNavigate]);
 
   // PROFILE: Loads the selected user's profile information.
+
   // Shows the edit button only when the logged-in user owns that profile.
   useEffect(() => {
     if (page !== "profile") return;
