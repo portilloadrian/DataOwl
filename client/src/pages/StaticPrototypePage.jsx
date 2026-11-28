@@ -859,13 +859,18 @@ openFeaturedStory = async (event) => {
         return;
       }
 
-      // Updates the story title and author username.
-      const titleElement = featuredPost.querySelector(".post-title");
-      const usernameElement = featuredPost.querySelector(".username");
+// Updates the story title and author username.
+const titleElement = featuredPost.querySelector(".post-title");
+const usernameElement = featuredPost.querySelector(".username");
 
-      if (titleElement) {
-        titleElement.textContent = story.title;
-      }
+if (titleElement) {
+  const storyLink = document.createElement("a");
+  storyLink.href = `/stories/${story.id}`;
+  storyLink.textContent = story.title;
+  storyLink.className = "post-title";
+
+  titleElement.replaceWith(storyLink);
+}
 
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
@@ -917,7 +922,7 @@ if (usernameElement && profile?.username) {
         const { data: existingLike, error: existingLikeError } =
           await supabase
             .from("story_likes")
-            .select("id")
+            .select("story_id")
             .eq("story_id", story.id)
             .eq("user_id", user.id)
             .maybeSingle();
@@ -1032,6 +1037,839 @@ openFeaturedStory = async (event) => {
     loadFavoriteFoodsStory();
 
     // Removes event listeners and chart when the effect is cleaned up.
+    return () => {
+      cancelled = true;
+
+      if (likeButton && handleLike) {
+        likeButton.removeEventListener("click", handleLike);
+      }
+
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
+
+      chartRoot?.unmount();
+    };
+  }, [page, user, onNavigate]);
+
+  // HOMEPAGE: Loads Jeff Bezos's story for the fourth featured card.
+  useEffect(() => {
+    if (page !== "home") return;
+
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let likeButton = null;
+    let handleLike = null;
+    let cancelled = false;
+
+    async function loadJeffStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "aed17cb4-fb65-448d-907d-c847bc3ae29f")
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (storyError || !stories?.length) {
+        console.error("Could not load Jeff's story:", storyError);
+        return;
+      }
+
+      const story = stories[0];
+
+      // Gets the current number of likes.
+      const { count: likeCount, error: likeCountError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
+
+      if (cancelled) return;
+
+      if (likeCountError) {
+        console.error("Could not load Jeff's story likes:", likeCountError);
+      }
+
+      // Loads the story's chart block.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("id, story_id, position, block_type, content")
+        .eq("story_id", story.id)
+        .eq("block_type", "chart")
+        .order("position", { ascending: true });
+
+      if (cancelled) return;
+
+      if (blocksError || !blocks?.length) {
+        console.error("Could not load Jeff's chart block:", blocksError);
+        return;
+      }
+
+      const chartBlock = blocks[0];
+
+      // Loads the dataset connected to Jeff's story.
+      const { data: datasets, error: datasetError } = await supabase
+        .from("story_datasets")
+        .select("processed_data")
+        .eq("story_id", story.id)
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (datasetError || !datasets?.length) {
+        console.error("Could not load Jeff's dataset:", datasetError);
+        return;
+      }
+
+      const rows = datasets[0].processed_data?.rows;
+
+      if (!rows?.length) {
+        console.error("No dataset rows found for Jeff's story.");
+        return;
+      }
+
+      // Finds Jeff's fourth featured card.
+      featuredPost = containerRef.current
+        ?.querySelector("#jeff-bezos-chart")
+        ?.closest(".post");
+
+      if (!featuredPost) {
+        console.error("Jeff's featured card was not found.");
+        return;
+      }
+
+      // Updates the story title.
+      const titleElement = featuredPost.querySelector(".post-title");
+
+      if (titleElement) {
+        const storyLink = document.createElement("a");
+        storyLink.href = `/stories/${story.id}`;
+        storyLink.textContent = story.title;
+        storyLink.className = "post-title";
+        titleElement.replaceWith(storyLink);
+      }
+
+      // Loads Jeff's username from the profiles table.
+      const usernameElement = featuredPost.querySelector(".username");
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", story.author_id)
+        .single();
+
+      if (cancelled) return;
+
+      if (profileError) {
+        console.error("Could not load Jeff's profile:", profileError);
+      }
+
+      if (usernameElement && profile?.username) {
+        const authorLink = document.createElement("a");
+        authorLink.className = usernameElement.className;
+        authorLink.href = `/profile/${story.author_id}`;
+        authorLink.textContent = profile.username;
+        usernameElement.replaceWith(authorLink);
+      }
+
+      // Displays the current view and like counts.
+      const viewCountElement = featuredPost.querySelector(
+        "#jeff-bezos-view-count"
+      );
+      const likeCountElement = featuredPost.querySelector(
+        "#jeff-bezos-like-count"
+      );
+
+      if (viewCountElement) {
+        viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
+      }
+
+      if (likeCountElement) {
+        likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
+      }
+
+      // Checks whether the current user already liked the story.
+      likeButton = featuredPost.querySelector("#jeff-bezos-like-button");
+      const likeIcon = featuredPost.querySelector("#jeff-bezos-like-icon");
+
+      if (likeButton && likeIcon) {
+        if (!user) {
+          likeButton.disabled = true;
+          likeButton.title = "Log in to like this story";
+          likeIcon.textContent = "♡";
+        } else {
+          const { data: existingLike, error: existingLikeError } =
+            await supabase
+              .from("story_likes")
+              .select("story_id")
+              .eq("story_id", story.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+
+          if (cancelled) return;
+
+          if (existingLikeError) {
+            console.error("Could not check Jeff's like status:", existingLikeError);
+          }
+
+          let isLiked = !!existingLike;
+
+          likeIcon.textContent = isLiked ? "♥" : "♡";
+          likeButton.disabled = false;
+          likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+
+          // Handles liking and unliking Jeff's story.
+          handleLike = async (event) => {
+            event.stopPropagation();
+            likeButton.disabled = true;
+
+            if (isLiked) {
+              const { error } = await supabase
+                .from("story_likes")
+                .delete()
+                .eq("story_id", story.id)
+                .eq("user_id", user.id);
+
+              if (error) {
+                console.error("Could not unlike Jeff's story:", error);
+              } else {
+                isLiked = false;
+              }
+            } else {
+              const { error } = await supabase
+                .from("story_likes")
+                .insert({
+                  story_id: story.id,
+                  user_id: user.id,
+                });
+
+              if (error) {
+                console.error("Could not like Jeff's story:", error);
+              } else {
+                isLiked = true;
+              }
+            }
+
+            if (!cancelled) {
+              const { count, error } = await supabase
+                .from("story_likes")
+                .select("*", { count: "exact", head: true })
+                .eq("story_id", story.id);
+
+              if (error) {
+                console.error("Could not refresh Jeff's like count:", error);
+              } else if (likeCountElement) {
+                likeCountElement.textContent = (count ?? 0).toLocaleString();
+              }
+
+              likeIcon.textContent = isLiked ? "♥" : "♡";
+              likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+              likeButton.disabled = false;
+            }
+          };
+
+          likeButton.addEventListener("click", handleLike);
+        }
+      }
+
+      // Opens Jeff's story and records a view.
+      openFeaturedStory = async (event) => {
+        if (event.target.closest("button, a, .username")) return;
+
+        const { error } = await supabase.rpc(
+          "increment_story_view",
+          { story_uuid: story.id }
+        );
+
+        if (error) {
+          console.error("Jeff's view count update failed:", error);
+          return;
+        }
+
+        onNavigate(`/stories/${story.id}`);
+      };
+
+      featuredPost.style.cursor = "pointer";
+      featuredPost.addEventListener("click", openFeaturedStory);
+
+      // Displays Jeff's chart.
+      const chartContainer = featuredPost.querySelector("#jeff-bezos-chart");
+
+      if (chartContainer) {
+        chartRoot = createRoot(chartContainer);
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+          />
+        );
+      }
+
+      console.log("Jeff's featured story loaded successfully!");
+    }
+
+    loadJeffStory();
+
+    return () => {
+      cancelled = true;
+
+      if (likeButton && handleLike) {
+        likeButton.removeEventListener("click", handleLike);
+      }
+
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
+
+      chartRoot?.unmount();
+    };
+  }, [page, user, onNavigate]);
+
+    // HOMEPAGE: Loads Best Movies Ever for the fifth featured card.
+  useEffect(() => {
+    if (page !== "home") return;
+
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let likeButton = null;
+    let handleLike = null;
+    let cancelled = false;
+
+    async function loadBestMoviesStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "b9939b35-386a-4e35-918a-eae11da6c957")
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (storyError || !stories?.length) {
+        console.error("Could not load Best Movies story:", storyError);
+        return;
+      }
+
+      const story = stories[0];
+
+      // Gets the current number of likes.
+      const { count: likeCount, error: likeCountError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
+
+      if (cancelled) return;
+
+      if (likeCountError) {
+        console.error("Could not load Best Movies likes:", likeCountError);
+      }
+
+      // Loads the story's scrollytelling block.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("id, story_id, position, block_type, content")
+        .eq("story_id", story.id)
+        .eq("block_type", "scrollytelling")
+        .order("position", { ascending: true });
+
+      if (cancelled) return;
+
+      if (blocksError || !blocks?.length) {
+        console.error("Could not load Best Movies block:", blocksError);
+        return;
+      }
+
+      const chartBlock = blocks[0];
+
+      // Loads the dataset connected to Best Movies Ever.
+      const { data: datasets, error: datasetError } = await supabase
+        .from("story_datasets")
+        .select("processed_data")
+        .eq("story_id", story.id)
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (datasetError || !datasets?.length) {
+        console.error("Could not load Best Movies dataset:", datasetError);
+        return;
+      }
+
+      const rows = datasets[0].processed_data?.rows;
+
+      if (!rows?.length) {
+        console.error("No dataset rows found for Best Movies.");
+        return;
+      }
+
+      // Finds the fifth featured card.
+      featuredPost = containerRef.current
+        ?.querySelector("#best-movies-chart")
+        ?.closest(".post");
+
+      if (!featuredPost) {
+        console.error("Best Movies featured card was not found.");
+        return;
+      }
+
+      // Updates the story title.
+      const titleElement = featuredPost.querySelector(".post-title");
+
+      if (titleElement) {
+        const storyLink = document.createElement("a");
+        storyLink.href = `/stories/${story.id}`;
+        storyLink.textContent = story.title;
+        storyLink.className = "post-title";
+        titleElement.replaceWith(storyLink);
+      }
+
+      // Loads the author's username from the profiles table.
+      const usernameElement = featuredPost.querySelector(".username");
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", story.author_id)
+        .single();
+
+      if (cancelled) return;
+
+      if (profileError) {
+        console.error("Could not load Best Movies profile:", profileError);
+      }
+
+      if (usernameElement && profile?.username) {
+        const authorLink = document.createElement("a");
+        authorLink.className = usernameElement.className;
+        authorLink.href = `/profile/${story.author_id}`;
+        authorLink.textContent = profile.username;
+        usernameElement.replaceWith(authorLink);
+      }
+
+      // Displays the current view and like counts.
+      const viewCountElement = featuredPost.querySelector(
+        "#best-movies-view-count"
+      );
+      const likeCountElement = featuredPost.querySelector(
+        "#best-movies-like-count"
+      );
+
+      if (viewCountElement) {
+        viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
+      }
+
+      if (likeCountElement) {
+        likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
+      }
+
+      // Checks whether the current user already liked the story.
+      likeButton = featuredPost.querySelector("#best-movies-like-button");
+      const likeIcon = featuredPost.querySelector("#best-movies-like-icon");
+
+      if (likeButton && likeIcon) {
+        if (!user) {
+          likeButton.disabled = true;
+          likeButton.title = "Log in to like this story";
+          likeIcon.textContent = "♡";
+        } else {
+          const { data: existingLike, error: existingLikeError } =
+            await supabase
+              .from("story_likes")
+              .select("story_id")
+              .eq("story_id", story.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+
+          if (cancelled) return;
+
+          if (existingLikeError) {
+            console.error(
+              "Could not check Best Movies like status:",
+              existingLikeError
+            );
+          }
+
+          let isLiked = !!existingLike;
+
+          likeIcon.textContent = isLiked ? "♥" : "♡";
+          likeButton.disabled = false;
+          likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+
+          // Handles liking and unliking Best Movies.
+          handleLike = async (event) => {
+            event.stopPropagation();
+            likeButton.disabled = true;
+
+            if (isLiked) {
+              const { error } = await supabase
+                .from("story_likes")
+                .delete()
+                .eq("story_id", story.id)
+                .eq("user_id", user.id);
+
+              if (error) {
+                console.error("Could not unlike Best Movies story:", error);
+              } else {
+                isLiked = false;
+              }
+            } else {
+              const { error } = await supabase
+                .from("story_likes")
+                .insert({
+                  story_id: story.id,
+                  user_id: user.id,
+                });
+
+              if (error) {
+                console.error("Could not like Best Movies story:", error);
+              } else {
+                isLiked = true;
+              }
+            }
+
+            if (!cancelled) {
+              const { count, error } = await supabase
+                .from("story_likes")
+                .select("*", { count: "exact", head: true })
+                .eq("story_id", story.id);
+
+              if (error) {
+                console.error("Could not refresh Best Movies like count:", error);
+              } else if (likeCountElement) {
+                likeCountElement.textContent = (count ?? 0).toLocaleString();
+              }
+
+              likeIcon.textContent = isLiked ? "♥" : "♡";
+              likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+              likeButton.disabled = false;
+            }
+          };
+
+          likeButton.addEventListener("click", handleLike);
+        }
+      }
+
+      // Opens Best Movies Ever and records a view.
+      openFeaturedStory = async (event) => {
+        if (event.target.closest("button, a, .username")) return;
+
+        const { error } = await supabase.rpc(
+          "increment_story_view",
+          { story_uuid: story.id }
+        );
+
+        if (error) {
+          console.error("Best Movies view count update failed:", error);
+          return;
+        }
+
+        onNavigate(`/stories/${story.id}`);
+      };
+
+      featuredPost.style.cursor = "pointer";
+      featuredPost.addEventListener("click", openFeaturedStory);
+
+      // Displays the movie ratings chart preview.
+      const chartContainer = featuredPost.querySelector("#best-movies-chart");
+
+      if (chartContainer) {
+        chartRoot = createRoot(chartContainer);
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+            preview={true}
+          />
+        );
+      }
+
+      console.log("Best Movies featured story loaded successfully!");
+    }
+
+    loadBestMoviesStory();
+
+    return () => {
+      cancelled = true;
+
+      if (likeButton && handleLike) {
+        likeButton.removeEventListener("click", handleLike);
+      }
+
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
+
+      chartRoot?.unmount();
+    };
+  }, [page, user, onNavigate]);
+
+  // HOMEPAGE: Loads The Hulk Workout for the sixth featured card.
+  useEffect(() => {
+    if (page !== "home") return;
+
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let likeButton = null;
+    let handleLike = null;
+    let cancelled = false;
+
+    async function loadHulkWorkoutStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "78d07050-53b8-4316-8184-ce90d38bf78f")
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (storyError || !stories?.length) {
+        console.error("Could not load Hulk Workout story:", storyError);
+        return;
+      }
+
+      const story = stories[0];
+
+      // Gets the current number of likes.
+      const { count: likeCount, error: likeCountError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
+
+      if (cancelled) return;
+
+      if (likeCountError) {
+        console.error("Could not load Hulk Workout likes:", likeCountError);
+      }
+
+      // Loads the story's scrollytelling block.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("id, story_id, position, block_type, content")
+        .eq("story_id", story.id)
+        .eq("block_type", "scrollytelling")
+        .order("position", { ascending: true });
+
+      if (cancelled) return;
+
+      if (blocksError || !blocks?.length) {
+        console.error("Could not load Hulk Workout block:", blocksError);
+        return;
+      }
+
+      const chartBlock = blocks[0];
+
+      // Loads the workout dataset.
+      const { data: datasets, error: datasetError } = await supabase
+        .from("story_datasets")
+        .select("processed_data")
+        .eq("story_id", story.id)
+        .limit(1);
+
+      if (cancelled) return;
+
+      if (datasetError || !datasets?.length) {
+        console.error("Could not load Hulk Workout dataset:", datasetError);
+        return;
+      }
+
+      const rows = datasets[0].processed_data?.rows;
+
+      if (!rows?.length) {
+        console.error("No workout dataset rows found.");
+        return;
+      }
+
+      // Finds the sixth featured card.
+      featuredPost = containerRef.current
+        ?.querySelector("#hulk-workout-chart")
+        ?.closest(".post");
+
+      if (!featuredPost) {
+        console.error("Hulk Workout featured card was not found.");
+        return;
+      }
+
+      // Updates the story title.
+      const titleElement = featuredPost.querySelector(".post-title");
+
+      if (titleElement) {
+        const storyLink = document.createElement("a");
+        storyLink.href = `/stories/${story.id}`;
+        storyLink.textContent = story.title;
+        storyLink.className = "post-title";
+        titleElement.replaceWith(storyLink);
+      }
+
+      // Loads the author's username.
+      const usernameElement = featuredPost.querySelector(".username");
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", story.author_id)
+        .single();
+
+      if (cancelled) return;
+
+      if (profileError) {
+        console.error("Could not load Hulk Workout profile:", profileError);
+      }
+
+      if (usernameElement && profile?.username) {
+        const authorLink = document.createElement("a");
+        authorLink.className = usernameElement.className;
+        authorLink.href = `/profile/${story.author_id}`;
+        authorLink.textContent = profile.username;
+        usernameElement.replaceWith(authorLink);
+      }
+
+      // Displays the current view and like counts.
+      const viewCountElement = featuredPost.querySelector(
+        "#hulk-workout-view-count"
+      );
+      const likeCountElement = featuredPost.querySelector(
+        "#hulk-workout-like-count"
+      );
+
+      if (viewCountElement) {
+        viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
+      }
+
+      if (likeCountElement) {
+        likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
+      }
+
+      // Checks whether the current user already liked the story.
+      likeButton = featuredPost.querySelector("#hulk-workout-like-button");
+      const likeIcon = featuredPost.querySelector("#hulk-workout-like-icon");
+
+      if (likeButton && likeIcon) {
+        if (!user) {
+          likeButton.disabled = true;
+          likeButton.title = "Log in to like this story";
+          likeIcon.textContent = "♡";
+        } else {
+          const { data: existingLike, error: existingLikeError } =
+            await supabase
+              .from("story_likes")
+              .select("story_id")
+              .eq("story_id", story.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+
+          if (cancelled) return;
+
+          if (existingLikeError) {
+            console.error(
+              "Could not check Hulk Workout like status:",
+              existingLikeError
+            );
+          }
+
+          let isLiked = !!existingLike;
+
+          likeIcon.textContent = isLiked ? "♥" : "♡";
+          likeButton.disabled = false;
+          likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+
+          // Handles liking and unliking The Hulk Workout.
+          handleLike = async (event) => {
+            event.stopPropagation();
+            likeButton.disabled = true;
+
+            if (isLiked) {
+              const { error } = await supabase
+                .from("story_likes")
+                .delete()
+                .eq("story_id", story.id)
+                .eq("user_id", user.id);
+
+              if (error) {
+                console.error("Could not unlike Hulk Workout:", error);
+              } else {
+                isLiked = false;
+              }
+            } else {
+              const { error } = await supabase
+                .from("story_likes")
+                .insert({
+                  story_id: story.id,
+                  user_id: user.id,
+                });
+
+              if (error) {
+                console.error("Could not like Hulk Workout:", error);
+              } else {
+                isLiked = true;
+              }
+            }
+
+            if (!cancelled) {
+              const { count, error } = await supabase
+                .from("story_likes")
+                .select("*", { count: "exact", head: true })
+                .eq("story_id", story.id);
+
+              if (error) {
+                console.error("Could not refresh Hulk Workout likes:", error);
+              } else if (likeCountElement) {
+                likeCountElement.textContent = (count ?? 0).toLocaleString();
+              }
+
+              likeIcon.textContent = isLiked ? "♥" : "♡";
+              likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+              likeButton.disabled = false;
+            }
+          };
+
+          likeButton.addEventListener("click", handleLike);
+        }
+      }
+
+      // Opens The Hulk Workout and records a view.
+      openFeaturedStory = async (event) => {
+        if (event.target.closest("button, a, .username")) return;
+
+        const { error } = await supabase.rpc(
+          "increment_story_view",
+          { story_uuid: story.id }
+        );
+
+        if (error) {
+          console.error("Hulk Workout view count update failed:", error);
+          return;
+        }
+
+        onNavigate(`/stories/${story.id}`);
+      };
+
+      featuredPost.style.cursor = "pointer";
+      featuredPost.addEventListener("click", openFeaturedStory);
+
+      // Displays the workout chart preview.
+      const chartContainer = featuredPost.querySelector("#hulk-workout-chart");
+
+      if (chartContainer) {
+        chartRoot = createRoot(chartContainer);
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+            preview={true}
+          />
+        );
+      }
+
+      console.log("Hulk Workout featured story loaded successfully!");
+    }
+
+    loadHulkWorkoutStory();
+
     return () => {
       cancelled = true;
 
