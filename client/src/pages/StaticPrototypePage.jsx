@@ -26,6 +26,7 @@ import food2 from "../assets/food-2.jfif";
 import food3 from "../assets/food-3.jfif";
 import food4 from "../assets/food-4.jfif";
 
+// Connects each page name to its corresponding HTML template.
 const markupByPage = {
   home: homeMarkup,
   discover: discoverMarkup,
@@ -35,12 +36,25 @@ const markupByPage = {
   search: searchMarkup,
 };
 
+// Local storage keys used to remember searches and recently viewed stories.
 const recentSearchesKey = "dataowls-recent-searches";
 const recentlyViewedKey = "dataowls-recently-viewed";
+
+// HTML for the search bar that is added to pages that do not already have one.
 const persistentSearchMarkup = `<div class="search-combobox" id="searchCombobox"><div class="search-input-wrapper"><svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><input type="text" class="search-input" placeholder="Search datasets, people, or posts..." aria-label="Search" aria-expanded="false" aria-controls="searchDropdown" /></div><div class="search-dropdown" id="searchDropdown" role="listbox"><div class="dropdown-header"><span class="header-title">Recent</span><button type="button" class="clear-btn">Clear all</button></div><div class="recent-people-row"></div><ul class="query-list recent-queries"></ul><div class="dropdown-header section-divider"><span class="header-title">Try searching for</span></div><ul class="query-list suggested-queries"><li class="query-item"><span class="query-text">usa gdp 2024</span></li><li class="query-item"><span class="query-text">climate trends dataset</span></li><li class="query-item"><span class="query-text">college tuition over time</span></li><li class="query-item"><span class="query-text">favorite foods survey</span></li></ul></div></div>`;
 
+// Updates image paths and old HTML links so they work inside the React application.
+// Also changes the navigation depending on whether a user is logged in.
 function rewriteMarkup(markup, user) {
-  const assignedIcon = { "noun_Owl_7392195.svg": icon7392195, "noun_Owl_7417114.svg": icon7417114, "noun_Owl_7562088.svg": icon7562088, "noun_Owl_7834524.svg": icon7834524 }[user?.user_metadata?.icon_key];
+  // Selects the owl icon assigned to the logged-in user.
+  const assignedIcon = {
+    "noun_Owl_7392195.svg": icon7392195,
+    "noun_Owl_7417114.svg": icon7417114,
+    "noun_Owl_7562088.svg": icon7562088,
+    "noun_Owl_7834524.svg": icon7834524
+  }[user?.user_metadata?.icon_key];
+
+  // Replaces image paths and HTML links with paths that work in React.
   let rewritten = markup
     .replaceAll('src="../assets/owl-d.png"', `src="${owlMark}"`)
     .replaceAll('src="assets/owl-d.png"', `src="${owlMark}"`)
@@ -75,22 +89,37 @@ function rewriteMarkup(markup, user) {
     .replaceAll("signup.html", "/signup")
     .replaceAll("profile.html", "/profile");
 
-  if (!rewritten.includes("search-combobox")) rewritten = rewritten.replace("</nav>", `${persistentSearchMarkup}</nav>`);
-
-  if (user && rewritten.includes('class="auth-acts"')) {
-    rewritten = rewritten.replace(/<a class="login-button"[\s\S]*?<\/a>\s*<a class="signup-button"[\s\S]*?<\/a>/, '<button class="signout-button" type="button">Sign out</button>');
-    rewritten = rewritten.replace("</nav>", '<a class="create-story-link" href="/stories/new" aria-label="Create a story" title="Create a story">+</a></nav>');
+  // Adds the shared search bar if the page does not already have one.
+  if (!rewritten.includes("search-combobox")) {
+    rewritten = rewritten.replace("</nav>", `${persistentSearchMarkup}</nav>`);
   }
+
+  // Replaces Login and Sign Up with Sign Out when a user is logged in.
+  // Also adds a shortcut for creating a new story.
+  if (user && rewritten.includes('class="auth-acts"')) {
+    rewritten = rewritten.replace(
+      /<a class="login-button"[\s\S]*?<\/a>\s*<a class="signup-button"[\s\S]*?<\/a>/,
+      '<button class="signout-button" type="button">Sign out</button>'
+    );
+
+rewritten = rewritten.replace(
+  '<div class="auth-acts" aria-label="Account actions">',
+  '<div class="auth-acts" aria-label="Account actions"><a class="create-story-link" href="/stories/new">Create a story</a>'
+);
+  }
+
   return rewritten;
 }
 
+// Key used to remember whether the user has cleared their recent searches.
 const CLEARED_KEY = "dataowls-recent-cleared";
 
-// "Clear all": remove recent people + history, keep the suggestions.
+// Removes recent searches from the dropdown while keeping suggested searches.
 function clearRecent(container) {
   container.querySelector(".recent-people-row")?.remove();
   container.querySelector(".recent-queries")?.remove();
   container.querySelector(".clear-btn")?.remove();
+
   if (!container.querySelector(".recent-empty")) {
     const msg = document.createElement("p");
     msg.className = "recent-empty";
@@ -99,31 +128,48 @@ function clearRecent(container) {
   }
 }
 
+// Reads a saved list from local storage.
+// Returns an empty list if nothing is saved or the stored data is invalid.
 function readList(key) {
-  try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "[]");
+  } catch {
+    return [];
+  }
 }
 
+// Displays the user's previous searches in the search dropdown.
 function applySearchHistory(container) {
   container.querySelector(".recent-people-row")?.replaceChildren();
+
   const list = container.querySelector(".recent-queries");
   if (!list) return;
+
   list.replaceChildren();
+
   readList(recentSearchesKey).slice(0, 5).forEach((query) => {
     const item = document.createElement("li");
     item.className = "query-item";
+
     const text = document.createElement("span");
     text.className = "query-text";
     text.textContent = query;
+
     item.append(text);
     list.append(item);
   });
 }
 
+// Displays the five most recently viewed stories on the homepage.
 function applyRecentlyViewed(container) {
   const list = container.querySelector(".history-list");
   if (!list) return;
+
   list.replaceChildren();
+
   const items = readList(recentlyViewedKey);
+
+  // Shows a message when the user has not opened any stories yet.
   if (!items.length) {
     const empty = document.createElement("li");
     empty.className = "history-empty";
@@ -131,239 +177,374 @@ function applyRecentlyViewed(container) {
     list.append(empty);
     return;
   }
+
+  // Adds each recently viewed story to the list.
   items.slice(0, 5).forEach((item) => {
     const row = document.createElement("li");
+
     const title = document.createElement("span");
     title.className = "history-post";
     title.textContent = item.title;
+
     const user = document.createElement("span");
     user.className = "history-user";
     user.textContent = item.user;
+
     row.append(title, user);
     list.append(row);
   });
 }
 
+// Main component that displays the HTML templates and connects them to React and Supabase.
 export function StaticPrototypePage({ page, user, profileId, onNavigate }) {
-  const markup = useMemo(() => rewriteMarkup(markupByPage[page], user), [page, user]);
-  const containerRef = useRef(null);
-
-    
-useEffect(() => {
-  if (page !== "home") return;
-
-let chartRoot = null;
-let featuredPost = null;
-let openFeaturedStory = null;
-let cancelled = false;
-
-  async function loadFeaturedStory() {
-    const { data: stories, error: storyError } = await supabase
-      .from("stories")
-      .select("id, title, status, author_id, view_count")
-      .eq("status", "published")
-      .eq("id", "27264d1f-56eb-45e8-b25a-99ca6540a54c")
-      .limit(1);
-
-    if (storyError) {
-      console.error("Story lookup failed:", storyError.message);
-      return;
-    }
-
-    if (!stories?.length || cancelled) return;
-
-    const story = stories[0];
-
-    const { count: likeCount, error: likesError } = await supabase
-  .from("story_likes")
-  .select("*", { count: "exact", head: true })
-  .eq("story_id", story.id);
-
-if (likesError) {
-  console.error("Likes lookup failed:", likesError.message);
-}
-
-    const { data: blocks, error: blocksError } = await supabase
-      .from("story_blocks")
-      .select("id, story_id, position, block_type, content")
-      .eq("story_id", story.id)
-      .order("position");
-
-    if (blocksError) {
-      console.error("Story blocks lookup failed:", blocksError.message);
-      return;
-    }
-
-    const chartBlock = blocks?.find(
-      (block) => block.block_type === "chart"
-    );
-
-    if (!chartBlock) {
-      console.error("No chart block found for this story.");
-      return;
-    }
-
-    const { data: datasets, error: datasetsError } = await supabase
-      .from("story_datasets")
-      .select("id, story_id, source_filename, processed_data")
-      .eq("story_id", story.id);
-
-    if (datasetsError) {
-      console.error("Dataset lookup failed:", datasetsError.message);
-      return;
-    }
-
-    const rows = datasets?.[0]?.processed_data?.rows;
-
-    if (!rows?.length || cancelled) {
-      console.error("No dataset rows found.");
-      return;
-    }
-
-    const firstPost = containerRef.current?.querySelector(
-      "#featured-stories .post"
-    );
-
-    const viewCountElement = firstPost?.querySelector("#featured-view-count");
-const likeCountElement = firstPost?.querySelector("#featured-like-count");
-
-if (viewCountElement) {
-  viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
-}
-
-if (likeCountElement) {
-  likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
-}
-
-    if (!firstPost) return;
-
-    featuredPost = firstPost;
-firstPost.style.cursor = "pointer";
-
-openFeaturedStory = async (event) => {
-  if (event.target.closest("button, a, .username")) return;
-
-  const { error } = await supabase.rpc(
-    "increment_story_view",
-    { story_uuid: story.id }
+  // Gets the correct HTML template and updates it for the current user.
+  const markup = useMemo(
+    () => rewriteMarkup(markupByPage[page], user),
+    [page, user]
   );
 
-  if (error) {
-    console.error("View count update failed:", error.message);
-    return;
-  }
+  // Gives JavaScript access to the HTML currently displayed on the page.
+  const containerRef = useRef(null);
 
-  onNavigate(`/stories/${story.id}`);
-};
+  // HOMEPAGE: Loads the featured story and its information from Supabase.
+  useEffect(() => {
+    if (page !== "home") return;
 
-firstPost.addEventListener("click", openFeaturedStory);
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let cancelled = false;
+    let featuredLikeButton = null;
+    let handleFeaturedLike = null;
 
-    const usernameElement = firstPost.querySelector(".username");
-    const titleElement = firstPost.querySelector(".post-title");
-    const chartElement = firstPost.querySelector("#car-price-chart");
+    // Retrieves the published featured story and its related information.
+    async function loadFeaturedStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "27264d1f-56eb-45e8-b25a-99ca6540a54c")
+        .limit(1);
 
-    if (titleElement) {
-      titleElement.textContent = story.title;
-    }
+      if (storyError) {
+        console.error("Story lookup failed:", storyError.message);
+        return;
+      }
 
-   if (usernameElement) {
-  const { data: author, error: authorError } = await supabase
-    .from("profiles")
-    .select("username")
-    .eq("id", story.author_id)
-    .single();
+      if (!stories?.length || cancelled) return;
 
-  if (!authorError && author) {
-    const authorLink = document.createElement("a");
-    authorLink.className = usernameElement.className;
-    authorLink.href = `/profile/${story.author_id}`;
-    authorLink.textContent = author.username;
+      const story = stories[0];
 
-    usernameElement.replaceWith(authorLink);
-  }
-}
+      // Gets the total number of likes for the featured story.
+      const { count: likeCount, error: likesError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
 
-    if (chartElement && !cancelled) {
-      chartRoot = createRoot(chartElement);
+      if (likesError) {
+        console.error("Likes lookup failed:", likesError.message);
+      }
 
-      chartRoot.render(
-        <StoryChart
-          chartConfig={chartBlock.content}
-          rows={rows}
-        />
+      // Loads the content blocks saved for this story.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("id, story_id, position, block_type, content")
+        .eq("story_id", story.id)
+        .order("position");
+
+      if (blocksError) {
+        console.error("Story blocks lookup failed:", blocksError.message);
+        return;
+      }
+
+      // Finds the chart block that will be displayed on the homepage.
+      const chartBlock = blocks?.find(
+        (block) => block.block_type === "chart"
       );
+
+      if (!chartBlock) {
+        console.error("No chart block found for this story.");
+        return;
+      }
+
+      // Loads the dataset connected to the featured story.
+      const { data: datasets, error: datasetsError } = await supabase
+        .from("story_datasets")
+        .select("id, story_id, source_filename, processed_data")
+        .eq("story_id", story.id);
+
+      if (datasetsError) {
+        console.error("Dataset lookup failed:", datasetsError.message);
+        return;
+      }
+
+      const rows = datasets?.[0]?.processed_data?.rows;
+
+      if (!rows?.length || cancelled) {
+        console.error("No dataset rows found.");
+        return;
+      }
+
+      // Finds the first featured story card in the homepage HTML.
+      const firstPost = containerRef.current?.querySelector(
+        "#featured-stories .post"
+      );
+
+      // Finds the elements where the view and like counts are displayed.
+      const viewCountElement = firstPost?.querySelector("#featured-view-count");
+      const likeCountElement = firstPost?.querySelector("#featured-like-count");
+
+      // Displays the story's current view count.
+      if (viewCountElement) {
+        viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
+      }
+
+      // Displays the story's current like count.
+      if (likeCountElement) {
+        likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
+      }
+
+      // Finds the like button and heart icon inside the featured story card.
+      const likeButton = firstPost?.querySelector("#featured-like-button");
+      const likeIcon = firstPost?.querySelector("#featured-like-icon");
+
+      if (likeButton && likeIcon) {
+        featuredLikeButton = likeButton;
+
+        // Logged-out users can see the button but cannot like the story.
+        if (!user) {
+          likeButton.disabled = true;
+          likeButton.title = "Log in to like this story";
+          likeIcon.textContent = "♡";
+        } else {
+          // Checks whether the current user already liked this story.
+          const { data: existingLike, error: existingLikeError } = await supabase
+            .from("story_likes")
+            .select("user_id")
+            .eq("story_id", story.id)
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+          if (existingLikeError) {
+            console.error("Like status lookup failed:", existingLikeError.message);
+          }
+
+          let isLiked = !!existingLike;
+
+          // Displays the correct heart depending on the user's like status.
+          likeIcon.textContent = isLiked ? "♥" : "♡";
+
+          likeButton.disabled = false;
+          likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+
+          // Handles liking and unliking the featured story.
+          handleFeaturedLike = async (event) => {
+            event.stopPropagation();
+
+            likeButton.disabled = true;
+
+            if (isLiked) {
+              // Removes the user's like from Supabase.
+              const { error } = await supabase
+                .from("story_likes")
+                .delete()
+                .eq("story_id", story.id)
+                .eq("user_id", user.id);
+
+              if (error) {
+                console.error("Unlike failed:", error.message);
+              } else {
+                isLiked = false;
+              }
+            } else {
+              // Adds the user's like to Supabase.
+              const { error } = await supabase
+                .from("story_likes")
+                .insert({
+                  story_id: story.id,
+                  user_id: user.id,
+                });
+
+              if (error) {
+                console.error("Like failed:", error.message);
+              } else {
+                isLiked = true;
+              }
+            }
+
+            // Refreshes the like count and heart after the database update.
+            if (!cancelled) {
+              const { count, error } = await supabase
+                .from("story_likes")
+                .select("*", { count: "exact", head: true })
+                .eq("story_id", story.id);
+
+              if (error) {
+                console.error("Like count update failed:", error.message);
+              } else {
+                if (likeCountElement) {
+                  likeCountElement.textContent = (count ?? 0).toLocaleString();
+                }
+              }
+
+              likeIcon.textContent = isLiked ? "♥" : "♡";
+              likeButton.title = isLiked ? "Unlike this story" : "Like this story";
+              likeButton.disabled = false;
+            }
+          };
+
+          likeButton.addEventListener("click", handleFeaturedLike);
+        }
+      }
+
+      if (!firstPost) return;
+
+      featuredPost = firstPost;
+      firstPost.style.cursor = "pointer";
+
+      // Opens the individual story page when the featured card is clicked.
+      // Also records a view in Supabase.
+      openFeaturedStory = async (event) => {
+        // Prevents the story from opening when the user clicks a button or link.
+        if (event.target.closest("button, a, .username")) return;
+
+        const { error } = await supabase.rpc(
+          "increment_story_view",
+          { story_uuid: story.id }
+        );
+
+        if (error) {
+          console.error("View count update failed:", error.message);
+          return;
+        }
+
+        onNavigate(`/stories/${story.id}`);
+      };
+
+      firstPost.addEventListener("click", openFeaturedStory);
+
+      // Finds the title, author, and chart elements inside the featured card.
+      const usernameElement = firstPost.querySelector(".username");
+      const titleElement = firstPost.querySelector(".post-title");
+      const chartElement = firstPost.querySelector("#car-price-chart");
+
+      // Replaces the placeholder title with the real story title.
+      if (titleElement) {
+        titleElement.textContent = story.title;
+      }
+
+      // Loads the author's username from the profiles table.
+      if (usernameElement) {
+        const { data: author, error: authorError } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", story.author_id)
+          .single();
+
+        if (!authorError && author) {
+          const authorLink = document.createElement("a");
+          authorLink.className = usernameElement.className;
+          authorLink.href = `/profile/${story.author_id}`;
+          authorLink.textContent = author.username;
+
+          usernameElement.replaceWith(authorLink);
+        }
+      }
+
+      // Displays the featured story's chart using its saved data.
+      if (chartElement && !cancelled) {
+        chartRoot = createRoot(chartElement);
+
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+          />
+        );
+      }
+
+      console.log("Featured story chart loaded successfully!");
     }
 
-    console.log("Featured story chart loaded successfully!");
-  }
+    loadFeaturedStory();
 
-  loadFeaturedStory();
+    // Removes event listeners and the chart when leaving the homepage.
+    return () => {
+      cancelled = true;
 
-return () => {
-  cancelled = true;
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
 
-  if (featuredPost && openFeaturedStory) {
-    featuredPost.removeEventListener("click", openFeaturedStory);
-  }
+      if (featuredLikeButton && handleFeaturedLike) {
+        featuredLikeButton.removeEventListener("click", handleFeaturedLike);
+      }
 
-  chartRoot?.unmount();
-};
-}, [page]);
+      chartRoot?.unmount();
+    };
+  }, [page]);
 
-useEffect(() => {
-  if (page !== "profile") return;
+  // PROFILE: Loads the selected user's profile information.
+  // Shows the edit button only when the logged-in user owns that profile.
+  useEffect(() => {
+    if (page !== "profile") return;
 
-  let cancelled = false;
+    let cancelled = false;
 
-  async function loadProfile() {
-    const targetProfileId = profileId ?? user?.id;
+    async function loadProfile() {
+      const targetProfileId = profileId ?? user?.id;
 
-    if (!targetProfileId) return;
+      if (!targetProfileId) return;
 
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", targetProfileId)
-      .single();
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", targetProfileId)
+        .single();
 
-    if (cancelled) return;
+      if (cancelled) return;
 
-    if (error) {
-      console.error("Profile lookup failed:", error.message);
-      return;
+      if (error) {
+        console.error("Profile lookup failed:", error.message);
+        return;
+      }
+
+      const container = containerRef.current;
+      if (!container) return;
+
+      const usernameElement = container.querySelector(".profile-username");
+      const editButton = container.querySelector(".profile-info button");
+
+      if (usernameElement) {
+        usernameElement.textContent = profile.username;
+      }
+
+      if (editButton) {
+        editButton.hidden = !user || user.id !== targetProfileId;
+      }
     }
 
-    const container = containerRef.current;
-    if (!container) return;
+    loadProfile();
 
-    const usernameElement = container.querySelector(".profile-username");
-    const editButton = container.querySelector(".profile-info button");
+    return () => {
+      cancelled = true;
+    };
+  }, [page, profileId, user]);
 
-    if (usernameElement) {
-      usernameElement.textContent = profile.username;
-    }
+  // Adds a CSS class when viewing a profile page and removes it when leaving.
+  useEffect(() => {
+    document.body.classList.toggle("profile-page", page === "profile");
 
-    if (editButton) {
-      editButton.hidden = !user || user.id !== targetProfileId;
-    }
-  }
+    return () => document.body.classList.remove("profile-page");
+  }, [page]);
 
-  loadProfile();
-
-  return () => {
-    cancelled = true;
-  };
-}, [page, profileId, user]);
-
-useEffect(() => {
-  document.body.classList.toggle("profile-page", page === "profile");
-  return () => document.body.classList.remove("profile-page");
-}, [page]);
-
+  // GENERAL PAGE INTERACTIONS:
+  // Handles search history, recently viewed stories, sign-out, uploads, and filters.
   useEffect(() => {
     const container = containerRef.current;
 
     if (!container) return undefined;
+
     const cleanups = [];
 
     // Profile Picture Dropdown
@@ -372,144 +553,262 @@ useEffect(() => {
 
     // Available owl images
     const owlImages = {
-        owl1: icon7392195,
-        owl2: icon7417114,
-        owl3: icon7562088,
-        owl4: icon7834524,
-        owl5: owlMark
+      owl1: icon7392195,
+      owl2: icon7417114,
+      owl3: icon7562088,
+      owl4: icon7834524,
+      owl5: owlMark,
     };
 
-    // Handle dropdown selection
+    // Updates the profile picture when a different owl is selected.
     const handleOwlChange = (event) => {
-        const selectedOwl = event.target.value;
+      const selectedOwl = event.target.value;
 
-        if (owlImages[selectedOwl] && profilePic) {
-            profilePic.src = owlImages[selectedOwl];
-        }
+      if (owlImages[selectedOwl] && profilePic) {
+        profilePic.src = owlImages[selectedOwl];
+      }
     };
 
-    // Listen for dropdown changes
+    // Listens for changes to the owl dropdown.
     owlSelection?.addEventListener("change", handleOwlChange);
 
-    // Cleanup event listener
+    // Removes the listener when the component is cleaned up.
     cleanups.push(() => {
-        owlSelection?.removeEventListener("change", handleOwlChange);
+      owlSelection?.removeEventListener("change", handleOwlChange);
     });
 
     const search = container.querySelector(".search-combobox");
     const input = container.querySelector(".search-input");
 
+    // Displays saved search history and recently viewed stories.
     applyRecentlyViewed(container);
     applySearchHistory(container);
 
+    // Handles the search bar and its dropdown.
     if (search && input) {
+      // Saves the search and navigates to the search results page.
       const goSearch = (query) => {
         const q = query.trim();
+
         if (q) {
-          const next = [q, ...readList(recentSearchesKey).filter((item) => item !== q)].slice(0, 5);
+          const next = [
+            q,
+            ...readList(recentSearchesKey).filter((item) => item !== q)
+          ].slice(0, 5);
+
           localStorage.setItem(recentSearchesKey, JSON.stringify(next));
           onNavigate(`/search?q=${encodeURIComponent(q)}`);
         }
       };
+
+      // Opens and closes the search dropdown.
       const open = () => search.classList.add("open");
       const close = () => search.classList.remove("open");
-      const choose = (event) => goSearch(event.currentTarget.querySelector(".query-text")?.textContent ?? "");
+
+      // Runs a search when the user selects a suggested or recent query.
+      const choose = (event) =>
+        goSearch(event.currentTarget.querySelector(".query-text")?.textContent ?? "");
+
+      // Handles Enter and Escape while using the search bar.
       const submit = (event) => {
         if (event.key === "Enter") goSearch(input.value);
-        if (event.key === "Escape") { close(); input.blur(); }
+        if (event.key === "Escape") {
+          close();
+          input.blur();
+        }
       };
-      // close when focus leaves the whole search box (click elsewhere, Tab away)
-      const onFocusOut = (event) => { if (!search.contains(event.relatedTarget)) close(); };
-      // clicking dropdown text/padding shouldn't steal focus, or the dropdown
-      // would close before the click on a suggestion lands
-      const keepFocus = (event) => { if (!event.target.closest("a, button")) event.preventDefault(); };
+
+      // Closes the dropdown when focus leaves the search box.
+      const onFocusOut = (event) => {
+        if (!search.contains(event.relatedTarget)) close();
+      };
+
+      // Keeps the search input focused when clicking dropdown content.
+      const keepFocus = (event) => {
+        if (!event.target.closest("a, button")) event.preventDefault();
+      };
+
       const dropdown = search.querySelector(".search-dropdown");
+
+      // Clears recent searches when the user clicks Clear All.
       const clear = () => {
         clearRecent(container);
         input.focus();
         localStorage.setItem(CLEARED_KEY, "1");
       };
+
       const clearBtn = container.querySelector(".clear-btn");
+
+      // Adds the search event listeners.
       input.addEventListener("focus", open);
       input.addEventListener("keydown", submit);
       search.addEventListener("focusout", onFocusOut);
       dropdown?.addEventListener("mousedown", keepFocus);
-      container.querySelectorAll(".query-item").forEach((item) => item.addEventListener("click", choose));
+
+      container.querySelectorAll(".query-item").forEach((item) =>
+        item.addEventListener("click", choose)
+      );
+
       clearBtn?.addEventListener("click", clear);
+
+      // Keeps the recent-search section cleared after a page change.
       if (localStorage.getItem(CLEARED_KEY)) clearRecent(container);
+
+      // Removes search event listeners when the page changes.
       cleanups.push(() => {
         input.removeEventListener("focus", open);
         input.removeEventListener("keydown", submit);
         search.removeEventListener("focusout", onFocusOut);
         dropdown?.removeEventListener("mousedown", keepFocus);
-        container.querySelectorAll(".query-item").forEach((item) => item.removeEventListener("click", choose));
+
+        container.querySelectorAll(".query-item").forEach((item) =>
+          item.removeEventListener("click", choose)
+        );
+
         clearBtn?.removeEventListener("click", clear);
       });
     }
 
+    // Saves a story to the recently viewed list when its card is clicked.
     const recordViewed = (event) => {
       const item = event.target.closest(".post, .story-card");
       if (!item) return;
-      const title = item.querySelector(".post-title, .story-card__title")?.textContent.trim();
+
+      const title = item
+        .querySelector(".post-title, .story-card__title")
+        ?.textContent.trim();
+
       if (!title) return;
-      const username = item.querySelector(".username, .creator")?.textContent.trim() ?? "DataOwls";
-      const next = [{ title, user: username }, ...readList(recentlyViewedKey).filter((entry) => entry.title !== title)].slice(0, 5);
+
+      const username =
+        item.querySelector(".username, .creator")?.textContent.trim() ?? "DataOwls";
+
+      const next = [
+        { title, user: username },
+        ...readList(recentlyViewedKey).filter((entry) => entry.title !== title)
+      ].slice(0, 5);
+
       localStorage.setItem(recentlyViewedKey, JSON.stringify(next));
       applyRecentlyViewed(container);
     };
-    container.addEventListener("click", recordViewed);
-    cleanups.push(() => container.removeEventListener("click", recordViewed));
 
+    container.addEventListener("click", recordViewed);
+
+    cleanups.push(() =>
+      container.removeEventListener("click", recordViewed)
+    );
+
+    // Handles signing out through Supabase.
     const signout = container.querySelector(".signout-button");
     const signOut = () => supabase.auth.signOut();
+
     signout?.addEventListener("click", signOut);
-    cleanups.push(() => signout?.removeEventListener("click", signOut));
 
+    cleanups.push(() =>
+      signout?.removeEventListener("click", signOut)
+    );
+
+    // Opens the story editor when the upload area is clicked.
     const uploadContent = container.querySelector(".upload-content");
-    const openStoryEditor = (event) => { event.preventDefault(); onNavigate("/stories/new"); };
-    uploadContent?.addEventListener("click", openStoryEditor);
-    cleanups.push(() => uploadContent?.removeEventListener("click", openStoryEditor));
 
+    const openStoryEditor = (event) => {
+      event.preventDefault();
+      onNavigate("/stories/new");
+    };
+
+    uploadContent?.addEventListener("click", openStoryEditor);
+
+    cleanups.push(() =>
+      uploadContent?.removeEventListener("click", openStoryEditor)
+    );
+
+    // DISCOVER: Filters story cards based on the selected topic.
     if (page === "discover") {
       const topics = [...container.querySelectorAll(".topic-list li")];
       const cards = [...container.querySelectorAll(".story-card")];
+
       const filter = (event) => {
         const topic = event.currentTarget.textContent.trim().toLowerCase();
-        topics.forEach((item) => item.classList.toggle("is-selected", item === event.currentTarget));
-        cards.forEach((card) => { card.hidden = topic !== "all" && !card.textContent.toLowerCase().includes(topic); });
+
+        topics.forEach((item) =>
+          item.classList.toggle("is-selected", item === event.currentTarget)
+        );
+
+        cards.forEach((card) => {
+          card.hidden =
+            topic !== "all" &&
+            !card.textContent.toLowerCase().includes(topic);
+        });
       };
-      topics.forEach((topic) => { topic.setAttribute("role", "button"); topic.tabIndex = 0; topic.addEventListener("click", filter); });
-      cleanups.push(() => topics.forEach((topic) => topic.removeEventListener("click", filter)));
+
+      topics.forEach((topic) => {
+        topic.setAttribute("role", "button");
+        topic.tabIndex = 0;
+        topic.addEventListener("click", filter);
+      });
+
+      cleanups.push(() =>
+        topics.forEach((topic) => topic.removeEventListener("click", filter))
+      );
     }
 
+    // SEARCH: Displays the search query and filters results by category.
     if (page === "search") {
       const q = new URLSearchParams(window.location.search).get("q") ?? "";
+
       if (input) input.value = q;
-      container.querySelectorAll("[data-query]").forEach((el) => { el.textContent = q || "everything"; });
+
+      container.querySelectorAll("[data-query]").forEach((el) => {
+        el.textContent = q || "everything";
+      });
+
       const tabs = [...container.querySelectorAll(".results-tab")];
       const cards = [...container.querySelectorAll(".result-card")];
+
+      // Shows only the results matching the selected category.
       const pick = (event) => {
         const type = event.currentTarget.dataset.type;
-        tabs.forEach((tab) => tab.setAttribute("aria-selected", tab === event.currentTarget));
-        cards.forEach((card) => { card.hidden = type !== "all" && card.dataset.type !== type; });
+
+        tabs.forEach((tab) =>
+          tab.setAttribute("aria-selected", tab === event.currentTarget)
+        );
+
+        cards.forEach((card) => {
+          card.hidden = type !== "all" && card.dataset.type !== type;
+        });
       };
+
       tabs.forEach((tab) => tab.addEventListener("click", pick));
-      cleanups.push(() => tabs.forEach((tab) => tab.removeEventListener("click", pick)));
+
+      cleanups.push(() =>
+        tabs.forEach((tab) => tab.removeEventListener("click", pick))
+      );
     }
 
+    // Removes all event listeners when the page changes or the component unmounts.
     return () => cleanups.forEach((cleanup) => cleanup());
   }, [page, markup]);
 
+  // Handles navigation for links inside the HTML templates using React navigation.
   function handleClick(event) {
     const link = event.target.closest("a");
     if (!link) return;
 
     const href = link.getAttribute("href");
+
+    // Only handles links that use paths within this website.
     if (!href || !href.startsWith("/")) return;
 
     event.preventDefault();
     onNavigate(href);
   }
 
-  return <div ref={containerRef} onClick={handleClick} dangerouslySetInnerHTML={{ __html: markup }} />;
+  // Renders the selected HTML template inside the React application.
+  return (
+    <div
+      ref={containerRef}
+      onClick={handleClick}
+      dangerouslySetInnerHTML={{ __html: markup }}
+    />
+  );
 }
