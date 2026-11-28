@@ -391,114 +391,101 @@
                 </div>
             </div>
             
-                <!-- Post 4: Climate Trends. -->
+                <!-- Post 4: Jeff Bezos. -->
                 <div class="post">
 
                     <div class="username">
-                        @user4_charts
+                        @user4_data
                     </div>
 
-                    <!-- Sample climate chart with decorative clouds and graph points. -->
-                    <div class="graph climate-chart">
-                        <div class="cloud cloud-one"></div>
-                        <div class="cloud cloud-two"></div>
-
-                        <div class="temperature-graph">
-                            <div class="temperature-line"></div>
-                            <span class="temperature-point point-1"></span>
-                            <span class="temperature-point point-2"></span>
-                            <span class="temperature-point point-3"></span>
-                            <span class="temperature-point point-4"></span>
-                            <span class="temperature-point point-5"></span>
-                        </div>
+                    <!-- Jeff's chart will be loaded dynamically from Supabase. -->
+                    <div class="graph">
+                        <div id="jeff-bezos-chart" class="chart-mount"></div>
                     </div>
 
                     <div class="post-title">
-                        Climate Trends
+                        Post_Title
                     </div>
 
-                    <span style="font-size: 24px;">👁</span> 654 views
-                    &nbsp;&nbsp;
-                    <span style="font-size: 24px;">♥</span> 15 likes
+                    <!-- Displays the real view count and like button. -->
+                    <div class="post-info">
+                        <span class="post-stat">
+                            <span class="stat-icon view-icon">👁</span>
+                            <span id="jeff-bezos-view-count">0</span> views
+                        </span>
+
+                        <span class="post-stat">
+                            <button id="jeff-bezos-like-button" type="button">
+                                <span id="jeff-bezos-like-icon">♡</span>
+                            </button>
+                            <span id="jeff-bezos-like-count">0</span> likes
+                        </span>
+                    </div>
                 </div>
 
-                <!-- Post 5: Movie Ratings. -->
-                <div class="post">
+                <!-- Post 5: Best Movies Ever. -->
+<div class="post">
 
-                    <div class="username">
-                        @user5_data
-                    </div>
+    <div class="username">
+        @user5_data
+    </div>
 
-                    <!-- Sample movie camera illustration and star ratings. -->
-                    <div class="graph movie-rating">
+    <!-- Movie ratings table will be loaded dynamically from Supabase. -->
+    <div class="graph">
+        <div id="best-movies-chart" class="chart-mount"></div>
+    </div>
 
-                        <div class="movie-camera">
-                            <div class="camera-reel reel-left"></div>
-                            <div class="camera-reel reel-right"></div>
+    <div class="post-title">
+        Post_Title
+    </div>
 
-                            <div class="camera-body">
-                                <div class="camera-lens"></div>
-                            </div>
+    <!-- Displays the real view count and like button. -->
+    <div class="post-info">
+        <span class="post-stat">
+            <span class="stat-icon view-icon">👁</span>
+            <span id="best-movies-view-count">0</span> views
+        </span>
 
-                            <div class="camera-handle"></div>
-                            <div class="camera-leg"></div>
-                        </div>
+        <span class="post-stat">
+            <button id="best-movies-like-button" type="button">
+                <span id="best-movies-like-icon">♡</span>
+            </button>
+            <span id="best-movies-like-count">0</span> likes
+        </span>
+    </div>
+</div>
 
-                        <div class="movie-stars">
-                            ★ ★ ★ ★ ★
-                        </div>
-                    </div>
+               <!-- Post 6: The Hulk Workout. -->
+<div class="post">
 
-                    <div class="post-title">
-                        Movie Ratings
-                    </div>
+    <div class="username">
+        @user6_data
+    </div>
 
-                    <span style="font-size: 24px;">👁</span> 842 views
-                    &nbsp;&nbsp;
-                    <span style="font-size: 24px;">♥</span> 21 likes
-                </div>
+    <!-- Workout chart will be loaded dynamically from Supabase. -->
+    <div class="graph">
+        <div id="hulk-workout-chart" class="chart-mount"></div>
+    </div>
 
-                <!-- Post 6: Fitness Progress. -->
-                <div class="post">
+    <div class="post-title">
+        Post_Title
+    </div>
 
-                    <div class="username">
-                        @user6_stats
-                    </div>
+    <!-- Displays the real view count and like button. -->
+    <div class="post-info">
+        <span class="post-stat">
+            <span class="stat-icon view-icon">👁</span>
+            <span id="hulk-workout-view-count">0</span> views
+        </span>
 
-                    <!-- Sample fitness chart with an icon and progress bars. -->
-                    <div class="graph fitness-chart">
-
-                        <div class="fitness-icon">🏃</div>
-
-                        <div class="fitness-bars">
-                            <div class="fitness-bar">
-                                <span style="height: 35%;"></span>
-                            </div>
-                            <div class="fitness-bar">
-                                <span style="height: 55%;"></span>
-                            </div>
-                            <div class="fitness-bar">
-                                <span style="height: 45%;"></span>
-                            </div>
-                            <div class="fitness-bar">
-                                <span style="height: 75%;"></span>
-                            </div>
-                            <div class="fitness-bar">
-                                <span style="height: 90%;"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="post-title">
-                        Fitness Progress
-                    </div>
-
-                    <span style="font-size: 24px;">👁</span> 923 views
-                    &nbsp;&nbsp;
-                    <span style="font-size: 24px;">♥</span> 28 likes
-                </div>
-
-            </div> <!-- End of posts container -->
+        <span class="post-stat">
+            <button id="hulk-workout-like-button" type="button">
+                <span id="hulk-workout-like-icon">♡</span>
+            </button>
+            <span id="hulk-workout-like-count">0</span> likes
+        </span>
+    </div>
+</div> <!-- End of posts container -->
 
             <!-- Upload section for creating a new story. -->
             <div class="upload-box">
