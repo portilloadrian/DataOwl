@@ -98,14 +98,14 @@ function rewriteMarkup(markup, user) {
   // Also adds a shortcut for creating a new story.
   if (user && rewritten.includes('class="auth-acts"')) {
     rewritten = rewritten.replace(
-      /<a class="login-button"[\s\S]*?<\/a>\s*<a class="signup-button"[\s\S]*?<\/a>/,
-      '<button class="signout-button" type="button">Sign out</button>'
+      /<a class="login-button[^"]*"[\s\S]*?<\/a>\s*<a class="signup-button[^"]*"[\s\S]*?<\/a>/,
+      '<button class="signout-button" type="button">Sign Out</button>'
     );
 
-rewritten = rewritten.replace(
-  '<div class="auth-acts" aria-label="Account actions">',
-  '<div class="auth-acts" aria-label="Account actions"><a class="create-story-link" href="/stories/new">Create a story</a>'
-);
+    rewritten = rewritten.replace(
+      '<div class="auth-acts" aria-label="Account actions">',
+      '<div class="auth-acts" aria-label="Account actions"><a class="create-story-link" href="/stories/new">Create a story</a>'
+    );
   }
 
   return rewritten;
