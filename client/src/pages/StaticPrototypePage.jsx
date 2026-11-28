@@ -484,6 +484,292 @@ export function StaticPrototypePage({ page, user, profileId, onNavigate }) {
     };
   }, [page]);
 
+
+  // HOMEPAGE: Loads the Monthly Spending story for the second featured card.
+  useEffect(() => {
+    if (page !== "home") return;
+
+    let chartRoot = null;
+    let featuredPost = null;
+    let openFeaturedStory = null;
+    let likeButton = null;
+    let handleLike = null;
+    let cancelled = false;
+
+    // Retrieves the published Monthly Spending story.
+    async function loadMonthlySpendingStory() {
+      const { data: stories, error: storyError } = await supabase
+        .from("stories")
+        .select("id, title, status, author_id, view_count")
+        .eq("status", "published")
+        .eq("id", "8704ae44-4e84-4b7b-82ce-369306d274ab")
+        .limit(1);
+
+      if (storyError) {
+        console.error("Monthly Spending story lookup failed:", storyError.message);
+        return;
+      }
+
+      if (!stories?.length || cancelled) return;
+
+      const story = stories[0];
+
+      // Gets the current number of likes.
+      const { count: likeCount, error: likesError } = await supabase
+        .from("story_likes")
+        .select("*", { count: "exact", head: true })
+        .eq("story_id", story.id);
+
+      if (likesError) {
+        console.error("Monthly Spending likes lookup failed:", likesError.message);
+      }
+
+      // Loads the story's content blocks.
+      const { data: blocks, error: blocksError } = await supabase
+        .from("story_blocks")
+        .select("id, story_id, position, block_type, content")
+        .eq("story_id", story.id)
+        .order("position");
+
+      if (blocksError) {
+        console.error("Monthly Spending blocks lookup failed:", blocksError.message);
+        return;
+      }
+
+      const chartBlock = blocks?.find(
+        (block) => block.block_type === "chart"
+      );
+
+      if (!chartBlock) {
+        console.error("No chart block found for Monthly Spending.");
+        return;
+      }
+
+      // Loads the dataset connected to the story.
+      const { data: datasets, error: datasetsError } = await supabase
+        .from("story_datasets")
+        .select("id, story_id, source_filename, processed_data")
+        .eq("story_id", story.id);
+
+      if (datasetsError) {
+        console.error("Monthly Spending dataset lookup failed:", datasetsError.message);
+        return;
+      }
+
+      const rows = datasets?.[0]?.processed_data?.rows;
+
+      if (!rows?.length || cancelled) {
+        console.error("No dataset rows found for Monthly Spending.");
+        return;
+      }
+
+      // Finds the second featured story card.
+      const chartElement = containerRef.current?.querySelector(
+        "#monthly-spending-chart"
+      );
+
+      const secondPost = chartElement?.closest(".post");
+
+      if (!secondPost) return;
+
+      // Displays the current view and like counts.
+      const viewCountElement = secondPost.querySelector(
+        "#monthly-spending-view-count"
+      );
+
+      const likeCountElement = secondPost.querySelector(
+        "#monthly-spending-like-count"
+      );
+
+      if (viewCountElement) {
+        viewCountElement.textContent = (story.view_count ?? 0).toLocaleString();
+      }
+
+      if (likeCountElement) {
+        likeCountElement.textContent = (likeCount ?? 0).toLocaleString();
+      }
+
+      // Finds the like button and heart icon.
+      likeButton = secondPost.querySelector(
+        "#monthly-spending-like-button"
+      );
+
+      const likeIcon = secondPost.querySelector(
+        "#monthly-spending-like-icon"
+      );
+
+      if (likeButton && likeIcon) {
+        if (!user) {
+          // Logged-out users cannot like the story.
+          likeButton.disabled = true;
+          likeButton.title = "Log in to like this story";
+          likeIcon.textContent = "♡";
+        } else {
+          // Checks whether the current user already liked the story.
+          const { data: existingLike, error: existingLikeError } =
+            await supabase
+              .from("story_likes")
+              .select("user_id")
+              .eq("story_id", story.id)
+              .eq("user_id", user.id)
+              .maybeSingle();
+
+          if (existingLikeError) {
+            console.error("Monthly Spending like status lookup failed:", existingLikeError.message);
+          }
+
+          if (cancelled) return;
+
+          let isLiked = !!existingLike;
+
+          likeIcon.textContent = isLiked ? "♥" : "♡";
+          likeButton.disabled = false;
+          likeButton.title = isLiked
+            ? "Unlike this story"
+            : "Like this story";
+
+          // Handles liking and unliking the story.
+          handleLike = async (event) => {
+            event.stopPropagation();
+            likeButton.disabled = true;
+
+            if (isLiked) {
+              const { error } = await supabase
+                .from("story_likes")
+                .delete()
+                .eq("story_id", story.id)
+                .eq("user_id", user.id);
+
+              if (error) {
+                console.error("Monthly Spending unlike failed:", error.message);
+              } else {
+                isLiked = false;
+              }
+            } else {
+              const { error } = await supabase
+                .from("story_likes")
+                .insert({
+                  story_id: story.id,
+                  user_id: user.id,
+                });
+
+              if (error) {
+                console.error("Monthly Spending like failed:", error.message);
+              } else {
+                isLiked = true;
+              }
+            }
+
+            // Refreshes the like count after the database update.
+            if (!cancelled) {
+              const { count, error } = await supabase
+                .from("story_likes")
+                .select("*", { count: "exact", head: true })
+                .eq("story_id", story.id);
+
+              if (error) {
+                console.error("Monthly Spending like count update failed:", error.message);
+              } else if (likeCountElement) {
+                likeCountElement.textContent = (count ?? 0).toLocaleString();
+              }
+
+              likeIcon.textContent = isLiked ? "♥" : "♡";
+              likeButton.title = isLiked
+                ? "Unlike this story"
+                : "Like this story";
+
+              likeButton.disabled = false;
+            }
+          };
+
+          likeButton.addEventListener("click", handleLike);
+        }
+      }
+
+      // Makes the card open the individual story page.
+      featuredPost = secondPost;
+      secondPost.style.cursor = "pointer";
+
+      openFeaturedStory = async (event) => {
+        if (event.target.closest("button, a, .username")) return;
+
+        const { error } = await supabase.rpc(
+          "increment_story_view",
+          { story_uuid: story.id }
+        );
+
+        if (error) {
+          console.error("Monthly Spending view count update failed:", error.message);
+          return;
+        }
+
+        onNavigate(`/stories/${story.id}`);
+      };
+
+      secondPost.addEventListener("click", openFeaturedStory);
+
+      // Replaces the placeholder title with the actual story title.
+      const titleElement = secondPost.querySelector(".post-title");
+
+      if (titleElement) {
+        titleElement.textContent = story.title;
+      }
+
+      // Retrieves the author's actual username from the profiles table.
+      const usernameElement = secondPost.querySelector(".username");
+
+      if (usernameElement) {
+        const { data: author, error: authorError } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", story.author_id)
+          .single();
+
+        if (cancelled) return;
+
+        if (!authorError && author) {
+          const authorLink = document.createElement("a");
+          authorLink.className = usernameElement.className;
+          authorLink.href = `/profile/${story.author_id}`;
+          authorLink.textContent = author.username;
+
+          usernameElement.replaceWith(authorLink);
+        }
+      }
+
+      // Displays the actual chart from the published story.
+      if (!cancelled) {
+        chartRoot = createRoot(chartElement);
+
+        chartRoot.render(
+          <StoryChart
+            chartConfig={chartBlock.content}
+            rows={rows}
+          />
+        );
+      }
+
+      console.log("Monthly Spending chart loaded successfully!");
+    }
+
+    loadMonthlySpendingStory();
+
+    // Removes event listeners and the chart when leaving the homepage.
+    return () => {
+      cancelled = true;
+
+      if (featuredPost && openFeaturedStory) {
+        featuredPost.removeEventListener("click", openFeaturedStory);
+      }
+
+      if (likeButton && handleLike) {
+        likeButton.removeEventListener("click", handleLike);
+      }
+
+      chartRoot?.unmount();
+    };
+  }, [page, user, onNavigate]);
+
   // PROFILE: Loads the selected user's profile information.
   // Shows the edit button only when the logged-in user owns that profile.
   useEffect(() => {
