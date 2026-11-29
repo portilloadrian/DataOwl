@@ -43,6 +43,7 @@ body {
 /* Navigation link appearance */
 .navigation a {
     color: var(--text);
+    font-weight: 700;
     text-decoration: none;
 }
 

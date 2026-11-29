@@ -40,7 +40,13 @@ export function StoryViewerPage({ storyId }) {
   async function handleToggleLike() {
 
     // Stop if the user is not logged in or no story is loaded.
-    if (!user || !state.story) return;
+    if (!state.story) return;
+
+    if (!user) {
+      window.history.pushState({}, "", "/login");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      return;
+    }
 
     // Remove the like if the user already liked the story.
     // Otherwise, add a new like to the database.
@@ -237,15 +243,47 @@ export function StoryViewerPage({ storyId }) {
     <>
       {/* Header containing the DataOwls logo and navigation. */}
       <header className="story-reader-header">
-        <BrandMark />
+        <div className="site-header__inner story-reader-header__inner">
+          <BrandMark />
 
-        <PersistentSiteNav
-          onNavigate={(path) => {
-            // Update the browser URL and notify the app about navigation.
-            window.history.pushState({}, "", path);
-            window.dispatchEvent(new PopStateEvent("popstate"));
-          }}
-        />
+          <PersistentSiteNav
+            onNavigate={(path) => {
+              // Update the browser URL and notify the app about navigation.
+              window.history.pushState({}, "", path);
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }}
+          />
+
+          <div className="auth-acts story-reader-account" aria-label="Account actions">
+            {user ? (
+              <>
+                <a className="create-story-link" href="/stories/new">Create a story</a>
+                <button
+                  className="signout-button"
+                  type="button"
+                  onClick={async () => {
+                    await supabase.auth.signOut();
+                    window.history.pushState({}, "", "/");
+                    window.dispatchEvent(new PopStateEvent("popstate"));
+                  }}
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <>
+                <a className="login-button" href="/login">Login</a>
+                <a className="signup-button" href="/signup">Sign Up</a>
+              </>
+            )}
+            <a className="profile-link" href="/profile" aria-label="View profile" title="Profile">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="8" r="3.5"></circle>
+                <path d="M5.5 20a6.5 6.5 0 0 1 13 0"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
       </header>
 
       {/* Pass the loaded story information to the StoryViewer component. */}
@@ -262,8 +300,8 @@ export function StoryViewerPage({ storyId }) {
         isLiked={state.isLiked}
         onToggleLike={handleToggleLike}
 
-        // Disable liking when the user is not logged in.
-        likeDisabled={!user}
+        // The click handler redirects logged-out users to the login page.
+        likeDisabled={false}
       />
     </>
   );

@@ -311,10 +311,15 @@ export function StaticPrototypePage({ page, user, profileId, onNavigate }) {
       if (likeButton && likeIcon) {
         featuredLikeButton = likeButton;
 
-        // Logged-out users can see the button but cannot like the story.
+        // Logged-out users are redirected to login when they click like.
         if (!user) {
-          likeButton.disabled = true;
+          likeButton.disabled = false;
           likeButton.title = "Log in to like this story";
+          handleFeaturedLike = (event) => {
+            event.stopPropagation();
+            onNavigate("/login");
+          };
+          likeButton.addEventListener("click", handleFeaturedLike);
           likeIcon.textContent = "♡";
         } else {
           // Checks whether the current user already liked this story.
@@ -599,9 +604,14 @@ openFeaturedStory = async (event) => {
 
       if (likeButton && likeIcon) {
         if (!user) {
-          // Logged-out users cannot like the story.
-          likeButton.disabled = true;
+          // Logged-out users are sent to login when they try to like.
+          likeButton.disabled = false;
           likeButton.title = "Log in to like this story";
+          handleLike = (event) => {
+            event.stopPropagation();
+            onNavigate("/login");
+          };
+          likeButton.addEventListener("click", handleLike);
           likeIcon.textContent = "♡";
         } else {
           // Checks whether the current user already liked the story.
@@ -1196,8 +1206,13 @@ openFeaturedStory = async (event) => {
 
       if (likeButton && likeIcon) {
         if (!user) {
-          likeButton.disabled = true;
+          likeButton.disabled = false;
           likeButton.title = "Log in to like this story";
+          handleLike = (event) => {
+            event.stopPropagation();
+            onNavigate("/login");
+          };
+          likeButton.addEventListener("click", handleLike);
           likeIcon.textContent = "♡";
         } else {
           const { data: existingLike, error: existingLikeError } =
@@ -1471,8 +1486,13 @@ openFeaturedStory = async (event) => {
 
       if (likeButton && likeIcon) {
         if (!user) {
-          likeButton.disabled = true;
+          likeButton.disabled = false;
           likeButton.title = "Log in to like this story";
+          handleLike = (event) => {
+            event.stopPropagation();
+            onNavigate("/login");
+          };
+          likeButton.addEventListener("click", handleLike);
           likeIcon.textContent = "♡";
         } else {
           const { data: existingLike, error: existingLikeError } =
@@ -1750,8 +1770,13 @@ openFeaturedStory = async (event) => {
 
       if (likeButton && likeIcon) {
         if (!user) {
-          likeButton.disabled = true;
+          likeButton.disabled = false;
           likeButton.title = "Log in to like this story";
+          handleLike = (event) => {
+            event.stopPropagation();
+            onNavigate("/login");
+          };
+          likeButton.addEventListener("click", handleLike);
           likeIcon.textContent = "♡";
         } else {
           const { data: existingLike, error: existingLikeError } =
@@ -2207,7 +2232,109 @@ openFeaturedStory = async (event) => {
       });
 
       const tabs = [...container.querySelectorAll(".results-tab")];
-      const cards = [...container.querySelectorAll(".result-card")];
+      const resultsList = container.querySelector(".results-list");
+      let cards = [...container.querySelectorAll(".result-card")];
+      const query = q.trim().toLowerCase();
+      let cancelled = false;
+      const emptyMessage = document.createElement("p");
+      emptyMessage.className = "search-empty-state";
+      emptyMessage.textContent = `No results found for “${q}”.`;
+      emptyMessage.hidden = true;
+      container.querySelector(".results-list")?.after(emptyMessage);
+
+      const updateResults = (type) => {
+        let visibleCount = 0;
+
+        cards.forEach((card) => {
+          const matchesType = type === "all" || card.dataset.type === type;
+          const matchesQuery = !query || card.textContent.toLowerCase().includes(query);
+          card.hidden = !matchesType || !matchesQuery;
+          if (!card.hidden) visibleCount += 1;
+        });
+
+        emptyMessage.hidden = visibleCount !== 0;
+      };
+
+      // Search real published stories and profiles when a query is present.
+      async function loadSearchResults() {
+        if (!query || !resultsList) return;
+
+        const [{ data: profiles, error: profilesError }, { data: stories, error: storiesError }] =
+          await Promise.all([
+            supabase.from("profiles").select("id, username").limit(100),
+            supabase
+              .from("stories")
+              .select("id, title, description, author_id, view_count")
+              .eq("status", "published")
+              .limit(100),
+          ]);
+
+        if (cancelled) return;
+
+        if (profilesError) console.error("Profile search failed:", profilesError.message);
+        if (storiesError) console.error("Story search failed:", storiesError.message);
+
+        const matchingProfiles = (profiles ?? []).filter((profile) =>
+          profile.username?.toLowerCase().includes(query)
+        );
+        const matchingStories = (stories ?? []).filter((story) =>
+          `${story.title ?? ""} ${story.description ?? ""}`.toLowerCase().includes(query)
+        );
+        const usernames = new Map((profiles ?? []).map((profile) => [profile.id, profile.username]));
+
+        resultsList.replaceChildren();
+
+        matchingProfiles.forEach((profile) => {
+          const card = document.createElement("li");
+          card.className = "result-card";
+          card.dataset.type = "people";
+
+          const avatar = document.createElement("img");
+          avatar.className = "result-avatar";
+          avatar.src = logoImage;
+          avatar.alt = "";
+
+          const body = document.createElement("div");
+          body.className = "result-body";
+          const link = document.createElement("a");
+          link.className = "result-title";
+          link.href = `/profile/${profile.id}`;
+          link.textContent = profile.username;
+          const meta = document.createElement("span");
+          meta.className = "result-meta";
+          meta.textContent = "Person";
+          body.append(link, meta);
+          card.append(avatar, body);
+          resultsList.append(card);
+        });
+
+        matchingStories.forEach((story) => {
+          const card = document.createElement("li");
+          card.className = "result-card";
+          card.dataset.type = "posts";
+
+          const thumb = document.createElement("div");
+          thumb.className = "result-thumb";
+          thumb.setAttribute("aria-hidden", "true");
+          thumb.textContent = "STORY";
+
+          const body = document.createElement("div");
+          body.className = "result-body";
+          const link = document.createElement("a");
+          link.className = "result-title";
+          link.href = `/stories/${story.id}`;
+          link.textContent = story.title;
+          const meta = document.createElement("span");
+          meta.className = "result-meta";
+          meta.textContent = `Post · @${usernames.get(story.author_id) ?? "DataOwls"} · ${(story.view_count ?? 0).toLocaleString()} views`;
+          body.append(link, meta);
+          card.append(thumb, body);
+          resultsList.append(card);
+        });
+
+        cards = [...resultsList.querySelectorAll(".result-card")];
+        updateResults("all");
+      }
 
       // Shows only the results matching the selected category.
       const pick = (event) => {
@@ -2217,16 +2344,21 @@ openFeaturedStory = async (event) => {
           tab.setAttribute("aria-selected", tab === event.currentTarget)
         );
 
-        cards.forEach((card) => {
-          card.hidden = type !== "all" && card.dataset.type !== type;
-        });
+        updateResults(type);
       };
 
       tabs.forEach((tab) => tab.addEventListener("click", pick));
+      updateResults("all");
+      loadSearchResults();
 
       cleanups.push(() =>
         tabs.forEach((tab) => tab.removeEventListener("click", pick))
       );
+
+      cleanups.push(() => emptyMessage.remove());
+      cleanups.push(() => {
+        cancelled = true;
+      });
     }
 
     // Removes all event listeners when the page changes or the component unmounts.
