@@ -1979,6 +1979,48 @@ openFeaturedStory = async (event) => {
       owlSelection?.removeEventListener("change", handleOwlChange);
     });
 
+    // Save profile settings (picture, role, bio) in localStorage
+    const roleSelect = container.querySelector("#custom-role");
+    const bioInput = container.querySelector("#bio");
+    const profileKey = `dataowls-profile-${user?.id ?? "guest"}`;
+
+    const loadSaved = () => {
+      try {
+        return JSON.parse(localStorage.getItem(profileKey)) ?? {};
+      } catch {
+        return {};
+      }
+    };
+
+    const saveField = (field, value) => {
+      localStorage.setItem(profileKey, JSON.stringify({ ...loadSaved(), [field]: value }));
+    };
+
+    // Restore saved values when the page loads
+    const saved = loadSaved();
+
+    if (saved.owl && owlSelection && owlImages[saved.owl]) {
+      owlSelection.value = saved.owl;
+      if (profilePic) profilePic.src = owlImages[saved.owl];
+    }
+    if (saved.role && roleSelect) roleSelect.value = saved.role;
+    if (saved.bio && bioInput) bioInput.value = saved.bio;
+
+    // Save whenever something changes
+    const saveOwl = (event) => saveField("owl", event.target.value);
+    const saveRole = (event) => saveField("role", event.target.value);
+    const saveBio = (event) => saveField("bio", event.target.value);
+
+    owlSelection?.addEventListener("change", saveOwl);
+    roleSelect?.addEventListener("change", saveRole);
+    bioInput?.addEventListener("input", saveBio);
+
+    cleanups.push(() => {
+      owlSelection?.removeEventListener("change", saveOwl);
+      roleSelect?.removeEventListener("change", saveRole);
+      bioInput?.removeEventListener("input", saveBio);
+    });
+
     const search = container.querySelector(".search-combobox");
     const input = container.querySelector(".search-input");
 
