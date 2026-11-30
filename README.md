@@ -6,7 +6,9 @@ The product goal is simple: make data easier to understand by pairing visual evi
 
 ## Project status
 
-The React/Vite client is now the active frontend. Supabase Auth is connected to the client, and the initial PostgreSQL migrations are in `database/`. The Express API is still under construction.
+The React/Vite client is now the active frontend and supports the core MVP demo flow: sign up, upload a CSV, build a story, save a draft, publish it, view it publicly, and interact with the story. Supabase Auth and PostgreSQL are connected through the client. The Express API is still under construction.
+
+The MVP intentionally prioritizes a working story-creation and story-reading experience over the complete social platform. Some database tables and product concepts are planned but do not yet have a complete UI or service layer.
 
 ## Quick start
 
@@ -57,7 +59,29 @@ See [`docs/project-structure.md`](docs/project-structure.md) for the responsibil
 - Students, researchers, journalists, and analysts who want to communicate findings visually.
 - Creators who have a dataset or idea but want more context than a standalone chart allows.
 
-## MVP scope
+## Technology stack and rationale
+
+- **React:** manages authentication, story-editor state, chart previews, navigation, likes, and the story viewer without requiring full-page reloads.
+- **Vite:** provides fast local development, JSX support, asset imports, and a lightweight production build.
+- **Supabase Auth and PostgreSQL:** provide accounts, profiles, stories, processed datasets, story blocks, likes, migrations, and policies while the Express API is still unfinished.
+- **Recharts:** provides React-compatible chart rendering, tooltips, and responsive behavior without the additional complexity of hand-built SVG or D3 visualizations.
+- **Client-side CSV parsing:** gives creators immediate validation, column detection, row previews, and chart configuration. Only processed chart-ready data is stored.
+- **CSS:** preserves the existing visual design without adding a new styling framework during MVP development.
+- **Local storage:** supports lightweight prototype features such as recent searches, recently viewed stories, and temporary profile preferences.
+
+This stack favors fast iteration and a demonstrable MVP. The tradeoff is that the client currently communicates directly with Supabase and does not yet have the centralized server-side validation and authorization planned for production.
+
+## Implemented MVP flow
+
+- Email/password sign up and log in through Supabase Auth.
+- CSV upload, validation, parsing, column detection, and data preview.
+- Story creation with text, chart, and scroll-reveal blocks.
+- Draft saving, previewing, and publishing to Supabase.
+- Public story viewing with charts, authors, likes, and view-count integration.
+- Search for profiles and published story titles/descriptions.
+- Featured stories and a curated Discover page.
+
+## Original MVP scope
 
 ### Accounts and profiles
 
@@ -147,7 +171,25 @@ More collaboration guidance is available in [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Current limitations
 
-- The Express API is not implemented yet; the current client uses Supabase Auth directly.
-- Story titles, processed datasets, ordered blocks, and published stories persist to Supabase.
-- Automated tests are not wired up yet; use the manual verification checklist in [`docs/development-setup.md`](docs/development-setup.md).
-- Server-side authorization is planned after the Express API is implemented.
+- The Express API is not implemented yet; the current client communicates directly with Supabase.
+- Some profile preferences remain in browser storage instead of being fully persisted.
+- View counts use the existing RPC but are not yet deduplicated per person.
+- Search covers profiles and published stories with a practical result limit; it is not a full indexed search system.
+- Story blocks cannot yet be reordered with drag-and-drop.
+- Comments, saved stories, reposts, notifications, follows, and the full dashboard are not implemented in the current client.
+- Automated tests and linting are not wired up successfully yet; use the manual verification checklist in [`docs/development-setup.md`](docs/development-setup.md).
+- Comprehensive server-side authorization and RLS coverage are planned after the Express API is implemented.
+
+## Deferred work
+
+The following planned work was deferred to keep the MVP focused:
+
+- Express routes, controllers, services, repositories, and server-side validation.
+- Comments and replies, including block-pinned comments.
+- Saved stories, reposts, notifications, following, and personalized feeds.
+- A fully dynamic feed and “My Stories” dashboard.
+- Persistent profile editing and follower counts.
+- Unique per-person view tracking.
+- Drag-and-drop story block ordering.
+- Advanced chart filtering, zooming, static export, and real-time collaboration.
+- Complete automated test and linting coverage.
