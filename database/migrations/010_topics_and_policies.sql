@@ -1,4 +1,4 @@
--- Topics for Discover filtering. Run after 009_story_repost_save_policies.sql.
+-- Topics for Discover filtering. Run after 009_story_like_policies.sql.
 
 insert into public.topics (name, slug) values
     ('Environment', 'environment'),
