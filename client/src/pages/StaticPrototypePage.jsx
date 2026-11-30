@@ -1960,7 +1960,6 @@ openFeaturedStory = async (event) => {
 
       if (error) {
         console.error("Profile lookup failed:", error.message);
-        return;
       }
 
       const container = containerRef.current;
@@ -1969,8 +1968,15 @@ openFeaturedStory = async (event) => {
       const usernameElement = container.querySelector(".profile-username");
       const editButton = container.querySelector(".profile-info button");
 
+      // Use the database username, or fall back to the logged-in account's signup username
+      const isOwnProfile = user && user.id === targetProfileId;
+      const username =
+        profile?.username ??
+        (isOwnProfile ? user.user_metadata?.username : null) ??
+        "Unknown user";
+
       if (usernameElement) {
-        usernameElement.textContent = profile.username;
+        usernameElement.textContent = username;
       }
 
       if (editButton) {
