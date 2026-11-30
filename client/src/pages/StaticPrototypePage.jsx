@@ -2228,8 +2228,10 @@ openFeaturedStory = async (event) => {
         topics.forEach((item) => item.classList.toggle("is-selected", item === event.currentTarget));
         container.querySelectorAll(".story-card").forEach((card) => { card.hidden = topic !== "all" && !matches(card, topic); });
       };
-      topics.forEach((topic) => { topic.setAttribute("role", "button"); topic.tabIndex = 0; topic.addEventListener("click", filter); });
-      cleanups.push(() => topics.forEach((topic) => topic.removeEventListener("click", filter)));
+      // these are role="button" list items, so Enter and Space need wiring by hand
+      const press = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); filter(event); } };
+      topics.forEach((topic) => { topic.setAttribute("role", "button"); topic.tabIndex = 0; topic.addEventListener("click", filter); topic.addEventListener("keydown", press); });
+      cleanups.push(() => topics.forEach((topic) => { topic.removeEventListener("click", filter); topic.removeEventListener("keydown", press); }));
 
       let active = true;
       loadPublishedStories().then((stories) => {

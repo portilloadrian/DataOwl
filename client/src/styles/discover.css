@@ -405,3 +405,7 @@ body {
 
 /* Real stories on Discover are links */
 a.story-card--link { color: inherit; text-decoration: none; }
+
+/* Show which topic filter is active */
+.topic-list li { cursor: pointer; }
+.topic-list li.is-selected { background: var(--text); border-color: var(--text); color: var(--surface); }
