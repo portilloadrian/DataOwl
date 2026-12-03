@@ -1,6 +1,11 @@
+import { saveSearch } from "../lib/history.js";
+
 export function PersistentSiteNav({ onNavigate }) {
   function submit(event) {
-    if (event.key === "Enter" && event.currentTarget.value.trim()) onNavigate(`/search?q=${encodeURIComponent(event.currentTarget.value.trim())}`);
+    const query = event.currentTarget.value.trim();
+    if (event.key !== "Enter" || !query) return;
+    saveSearch(query);
+    onNavigate(`/search?q=${encodeURIComponent(query)}`);
   }
   return (
     <nav className="persistent-site-nav" aria-label="Site navigation">

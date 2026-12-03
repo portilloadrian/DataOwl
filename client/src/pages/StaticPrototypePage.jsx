@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { supabase } from "../lib/supabaseClient.js";
+import { clearedKey, readList, recentSearchesKey, recentlyViewedKey, recordViewed, saveSearch } from "../lib/history.js";
 import StoryChart from "../components/StoryChart";
 import homeMarkup from "./content/home.html?raw";
 import discoverMarkup from "./content/discover.html?raw";
@@ -35,10 +36,6 @@ const markupByPage = {
   signup: signupMarkup,
   search: searchMarkup,
 };
-
-// Local storage keys used to remember searches and recently viewed stories.
-const recentSearchesKey = "dataowls-recent-searches";
-const recentlyViewedKey = "dataowls-recently-viewed";
 
 // HTML for the search bar that is added to pages that do not already have one.
 const persistentSearchMarkup = `<div class="search-combobox" id="searchCombobox"><div class="search-input-wrapper"><svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><input type="text" class="search-input" placeholder="Search datasets, people, or posts..." aria-label="Search" aria-expanded="false" aria-controls="searchDropdown" /></div><div class="search-dropdown" id="searchDropdown" role="listbox"><div class="dropdown-header"><span class="header-title">Recent</span><button type="button" class="clear-btn">Clear all</button></div><div class="recent-people-row"></div><ul class="query-list recent-queries"></ul><div class="dropdown-header section-divider"><span class="header-title">Try searching for</span></div><ul class="query-list suggested-queries"><li class="query-item"><span class="query-text">usa gdp 2024</span></li><li class="query-item"><span class="query-text">climate trends dataset</span></li><li class="query-item"><span class="query-text">college tuition over time</span></li><li class="query-item"><span class="query-text">favorite foods survey</span></li></ul></div></div>`;
@@ -111,9 +108,6 @@ function rewriteMarkup(markup, user) {
   return rewritten;
 }
 
-// Key used to remember whether the user has cleared their recent searches.
-const CLEARED_KEY = "dataowls-recent-cleared";
-
 // Removes recent searches from the dropdown while keeping suggested searches.
 function clearRecent(container) {
   container.querySelector(".recent-people-row")?.remove();
@@ -125,16 +119,6 @@ function clearRecent(container) {
     msg.className = "recent-empty";
     msg.textContent = "No recent searches";
     container.querySelector(".dropdown-header")?.after(msg);
-  }
-}
-
-// Reads a saved list from local storage.
-// Returns an empty list if nothing is saved or the stored data is invalid.
-function readList(key) {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "[]");
-  } catch {
-    return [];
   }
 }
 
@@ -190,7 +174,11 @@ function applyRecentlyViewed(container) {
     user.className = "history-user";
     user.textContent = item.user;
 
-    row.append(title, user);
+    // Entries without an id (sample cards) open a search for the title instead.
+    const link = document.createElement("a");
+    link.href = item.id ? `/stories/${item.id}` : `/search?q=${encodeURIComponent(item.title.toLowerCase())}`;
+    link.append(title, user);
+    row.append(link);
     list.append(row);
   });
 }
@@ -2093,12 +2081,7 @@ openFeaturedStory = async (event) => {
         const q = query.trim();
 
         if (q) {
-          const next = [
-            q,
-            ...readList(recentSearchesKey).filter((item) => item !== q)
-          ].slice(0, 5);
-
-          localStorage.setItem(recentSearchesKey, JSON.stringify(next));
+          saveSearch(q);
           onNavigate(`/search?q=${encodeURIComponent(q)}`);
         }
       };
@@ -2136,7 +2119,8 @@ openFeaturedStory = async (event) => {
       const clear = () => {
         clearRecent(container);
         input.focus();
-        localStorage.setItem(CLEARED_KEY, "1");
+        localStorage.removeItem(recentSearchesKey);
+        localStorage.setItem(clearedKey, "1");
       };
 
       const clearBtn = container.querySelector(".clear-btn");
@@ -2154,7 +2138,7 @@ openFeaturedStory = async (event) => {
       clearBtn?.addEventListener("click", clear);
 
       // Keeps the recent-search section cleared after a page change.
-      if (localStorage.getItem(CLEARED_KEY)) clearRecent(container);
+      if (localStorage.getItem(clearedKey)) clearRecent(container);
 
       // Removes search event listeners when the page changes.
       cleanups.push(() => {
@@ -2172,7 +2156,7 @@ openFeaturedStory = async (event) => {
     }
 
     // Saves a story to the recently viewed list when its card is clicked.
-    const recordViewed = (event) => {
+    const trackClick = (event) => {
       const item = event.target.closest(".post, .story-card");
       if (!item) return;
 
@@ -2185,19 +2169,14 @@ openFeaturedStory = async (event) => {
       const username =
         item.querySelector(".username, .creator")?.textContent.trim() ?? "DataOwls";
 
-      const next = [
-        { title, user: username },
-        ...readList(recentlyViewedKey).filter((entry) => entry.title !== title)
-      ].slice(0, 5);
-
-      localStorage.setItem(recentlyViewedKey, JSON.stringify(next));
+      recordViewed({ title, user: username });
       applyRecentlyViewed(container);
     };
 
-    container.addEventListener("click", recordViewed);
+    container.addEventListener("click", trackClick);
 
     cleanups.push(() =>
-      container.removeEventListener("click", recordViewed)
+      container.removeEventListener("click", trackClick)
     );
 
     // Handles signing out through Supabase.

@@ -4,6 +4,7 @@ import { StoryViewer } from "../components/StoryViewer.jsx";
 import { BrandMark } from "../components/BrandMark.jsx";
 import { PersistentSiteNav } from "../components/PersistentSiteNav.jsx";
 import { supabase } from "../lib/supabaseClient.js";
+import { recordViewed } from "../lib/history.js";
 
 // Converts a database story block into the format used by StoryViewer.
 function mapBlock(block) {
@@ -188,6 +189,9 @@ export function StoryViewerPage({ storyId }) {
         });
         return;
       }
+
+      // Every opened story goes into the homepage "Recently viewed" list.
+      recordViewed({ id: story.id, title: story.title.trim(), user: author?.username ?? "DataOwls" });
 
       // Save all loaded information so it can be displayed on the page.
       setState({
